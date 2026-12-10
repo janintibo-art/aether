@@ -16,6 +16,7 @@ const SLOW_COOLDOWN := 10.0
 
 var health := MAX_HEALTH
 var xr_active := false
+var world_index := 1
 
 ## Confort VR
 var continuous_move := true

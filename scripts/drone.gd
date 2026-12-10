@@ -12,6 +12,8 @@ const FIRE_INTERVAL := 3.6
 const WARN_TIME := 0.7
 
 var target: Node3D = null
+var eye_color := Palette.ROSE
+var fire_interval := FIRE_INTERVAL
 var awake := false
 var health := 3
 var _fire_timer := 2.5
@@ -37,7 +39,7 @@ func _ready() -> void:
 	var shell := Build.mesh(_body, Build.sphere_mesh(0.32, 16, 8), Palette.solid(Palette.WHITE, 0.25, 0.2), Vector3.ZERO)
 	shell.scale = Vector3(1.0, 0.6, 1.25)
 	Build.mesh(_body, Build.box_mesh(Vector3(0.9, 0.04, 0.22)), Palette.solid(Palette.DARK, 0.4, 0.4), Vector3(0, 0, 0.05))
-	_eye_mat = Palette.unique_glow(Palette.ROSE, 1.4)
+	_eye_mat = Palette.unique_glow(eye_color, 1.4)
 	Build.mesh(_body, Build.torus_mesh(0.07, 0.11, 16, 4), _eye_mat, Vector3(0, 0, -0.38), Vector3(90, 0, 0))
 	Build.mesh(_body, Build.sphere_mesh(0.06, 8, 4), _eye_mat, Vector3(0, 0, -0.37))
 	for side in [-1.0, 1.0]:
@@ -89,14 +91,15 @@ func _physics_process(delta: float) -> void:
 
 	_fire_timer -= delta
 	var warn := _fire_timer < WARN_TIME
-	_eye_mat.albedo_color = (Palette.ROSE * (3.0 if warn else 1.4))
+	_eye_mat.albedo_color = (eye_color * (3.0 if warn else 1.4))
 	if _fire_timer <= 0.0:
-		_fire_timer = FIRE_INTERVAL + randf() * 1.2
+		_fire_timer = fire_interval + randf() * 1.2
 		_fire(head)
 
 
 func _fire(at: Vector3) -> void:
 	var p := EnergyOrb.new()
+	p.color = eye_color
 	get_tree().current_scene.add_child(p)
 	var from := global_position - global_transform.basis.z * 0.5
 	p.launch(from, (at - from).normalized(), self)

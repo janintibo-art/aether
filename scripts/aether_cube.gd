@@ -4,6 +4,8 @@ extends RigidBody3D
 ## Cristal d'Aether à déplacer par télékinésie jusqu'à un socle.
 
 var placed := false
+var tint := Palette.CYAN
+var placed_color := Palette.ROSE
 var home := Vector3.ZERO
 var _held := false
 var _glow: MeshInstance3D
@@ -24,12 +26,12 @@ func _ready() -> void:
 	home = global_position
 	var size := 0.42
 	Build.mesh(self, Build.box_mesh(Vector3.ONE * size), Palette.solid(Palette.WHITE, 0.25, 0.1), Vector3.ZERO)
-	_glow = Build.mesh(self, Build.octahedron(0.2, 0.26), Palette.unique_glow(Palette.CYAN, 1.6), Vector3.ZERO)
+	_glow = Build.mesh(self, Build.octahedron(0.2, 0.26), Palette.unique_glow(tint, 1.6), Vector3.ZERO)
 	for x in [-1, 1]:
 		for z in [-1, 1]:
-			Build.mesh(self, Build.box_mesh(Vector3(0.03, size + 0.01, 0.03)), Palette.glow(Palette.CYAN, 1.4), Vector3(x * size * 0.5, 0, z * size * 0.5))
+			Build.mesh(self, Build.box_mesh(Vector3(0.03, size + 0.01, 0.03)), Palette.glow(tint, 1.4), Vector3(x * size * 0.5, 0, z * size * 0.5))
 	# Colonne de lumière pour repérer le cristal de loin
-	_beacon = Build.mesh(self, Build.cyl_mesh(0.06, 0.06, 7.0, 6), Palette.ghost(Palette.CYAN, 0.35), Vector3(0, 3.8, 0))
+	_beacon = Build.mesh(self, Build.cyl_mesh(0.06, 0.06, 7.0, 6), Palette.ghost(tint, 0.35), Vector3(0, 3.8, 0))
 	_beacon.top_level = true
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -78,4 +80,4 @@ func lock_on(point: Vector3) -> void:
 	global_position = point
 	rotation = Vector3.ZERO
 	var m := _glow.material_override as StandardMaterial3D
-	m.albedo_color = Palette.ROSE * 2.0
+	m.albedo_color = placed_color * 2.0

@@ -1,6 +1,6 @@
 # AETHER — Les Mondes suspendus
 
-Prototype VR du monde 1, **Les Jardins célestes**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
+Prototype VR des mondes 1 et 2, **Les Jardins célestes** et **La Cité silencieuse**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
 
 Moteur : Godot 4.7.2 (gratuit, open source), rendu Compatibility, OpenXR + plugin OpenXR Vendors (Meta).
 Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
@@ -15,6 +15,14 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Pont de lumière, 2 drones gardiens, portail vers le monde suivant (fin du prototype).
 - Confort VR : déplacement continu ou téléportation seule, rotation par crans ou fluide, vignettage, mode assis.
 - Sans casque, l'.exe se joue au clavier et à la souris.
+
+## Monde 2 — La Cité silencieuse
+
+- Toits d'une métropole éteinte au crépuscule (gris froid, orange, bleu nuit).
+- Portails liés : on les traverse à pied, et les objets tenus ou lancés les traversent aussi.
+- Trancher le verrou du portail, passer sur la tour des sentinelles, rapporter 2 cœurs d'énergie,
+  vaincre les drones orange, prendre la sortie.
+- Sur PC, F5 passe directement au monde suivant (pour tester).
 
 ## Commandes
 

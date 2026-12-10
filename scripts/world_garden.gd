@@ -1,15 +1,12 @@
 class_name WorldGarden
-extends Node3D
+extends AetherWorld
 
 ## Monde 1 — Les Jardins célestes.
 ## Boucle : explorer, apprendre la télékinésie, poser 3 cristaux, affronter les drones,
 ## traverser le portail.
 
-signal finished
-
 const SPAWN := Vector3(0, 0.1, 7.0)
 
-var player: Node3D = null
 var _pedestals_done := 0
 var _drones_left := 0
 var _bridge: Array[Node3D] = []
@@ -28,6 +25,14 @@ func build(p: Node3D) -> void:
 	_build_bridge_and_portal()
 	_build_far_world()
 	_build_clouds()
+
+
+func get_spawn() -> Vector3:
+	return SPAWN
+
+
+func get_title() -> String:
+	return "Monde 1 — Les Jardins célestes"
 
 
 func _process(delta: float) -> void:

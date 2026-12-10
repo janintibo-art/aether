@@ -6,6 +6,8 @@ extends Node3D
 signal activated
 
 var active := false
+var accent := Palette.CYAN
+var active_color := Palette.ROSE
 var _area: Area3D
 var _ring_mat: StandardMaterial3D
 var _beam: MeshInstance3D
@@ -14,9 +16,9 @@ var _beam: MeshInstance3D
 func _ready() -> void:
 	Build.solid_cylinder(self, 0.45, 1.0, Vector3(0, 0.5, 0), Palette.solid(Palette.WHITE, 0.3), 16)
 	Build.mesh(self, Build.cyl_mesh(0.6, 0.7, 0.12, 16), Palette.solid(Palette.STONE, 0.8), Vector3(0, 0.06, 0))
-	_ring_mat = Palette.unique_glow(Palette.CYAN, 0.6)
+	_ring_mat = Palette.unique_glow(accent, 0.6)
 	Build.mesh(self, Build.torus_mesh(0.42, 0.5, 24, 4), _ring_mat, Vector3(0, 1.01, 0))
-	_beam = Build.mesh(self, Build.cyl_mesh(0.05, 0.05, 6.0, 6), Palette.ghost(Palette.ROSE, 0.35), Vector3(0, 4.2, 0))
+	_beam = Build.mesh(self, Build.cyl_mesh(0.05, 0.05, 6.0, 6), Palette.ghost(active_color, 0.35), Vector3(0, 4.2, 0))
 	_beam.visible = false
 
 	_area = Area3D.new()
@@ -44,6 +46,6 @@ func _physics_process(_delta: float) -> void:
 func _activate(cube: AetherCube) -> void:
 	active = true
 	cube.lock_on(global_position + Vector3(0, 1.25, 0))
-	_ring_mat.albedo_color = Palette.ROSE * 2.0
+	_ring_mat.albedo_color = active_color * 2.0
 	_beam.visible = true
 	activated.emit()

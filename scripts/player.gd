@@ -137,6 +137,23 @@ func respawn(at: Vector3) -> void:
 		XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
 
 
+## Téléportation par un portail lié : déplace le joueur (et l'objet tenu) et le tourne.
+func warp(to: Vector3, yaw_delta: float) -> void:
+	var carried: Node3D = telekinesis.held
+	var carried_offset := Vector3.ZERO
+	if carried != null and is_instance_valid(carried):
+		carried_offset = carried.global_position - global_position
+	var head_before := get_head().global_position
+	rotate_y(yaw_delta)
+	var head_after := get_head().global_position
+	global_position += Vector3(head_before.x - head_after.x, 0.0, head_before.z - head_after.z)
+	global_position = to
+	velocity = Vector3.ZERO
+	spawn_point = to
+	if carried != null and is_instance_valid(carried):
+		carried.global_position = to + carried_offset.rotated(Vector3.UP, yaw_delta) + Vector3(0, 0.2, 0)
+
+
 # ---------------------------------------------------------------- Mains
 
 func _make_hand(left: bool) -> Node3D:

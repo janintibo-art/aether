@@ -7,6 +7,8 @@ const SPEED := 4.2
 const LIFETIME := 9.0
 
 var velocity := Vector3.ZERO
+var color := Palette.ROSE
+var speed := SPEED
 var reflected := false
 var shooter: Node3D = null
 var _life := LIFETIME
@@ -14,13 +16,13 @@ var _mesh: MeshInstance3D
 
 
 func _ready() -> void:
-	_mesh = Build.mesh(self, Build.sphere_mesh(0.11, 12, 6), Palette.unique_glow(Palette.ROSE, 2.2), Vector3.ZERO)
-	Build.mesh(self, Build.sphere_mesh(0.2, 12, 6), Palette.ghost(Palette.ROSE, 0.3), Vector3.ZERO)
+	_mesh = Build.mesh(self, Build.sphere_mesh(0.11, 12, 6), Palette.unique_glow(color, 2.2), Vector3.ZERO)
+	Build.mesh(self, Build.sphere_mesh(0.2, 12, 6), Palette.ghost(color, 0.3), Vector3.ZERO)
 
 
 func launch(from: Vector3, dir: Vector3, by: Node3D) -> void:
 	global_position = from
-	velocity = dir * SPEED
+	velocity = dir * speed
 	shooter = by
 
 
@@ -58,7 +60,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		for e in get_tree().get_nodes_in_group("enemy"):
 			var d := e as Node3D
-			if d != null and d.global_position.distance_to(global_position) < 0.6 and d.has_method("orb_hit"):
+			if d != null and _aim_of(d).distance_to(global_position) < 0.6 and d.has_method("orb_hit"):
 				d.call("orb_hit")
 				queue_free()
 				return
@@ -69,7 +71,13 @@ func _reflect(shield: EnergyShield) -> void:
 	_life = LIFETIME
 	var dir := velocity.normalized().bounce(shield.normal())
 	if is_instance_valid(shooter):
-		dir = (shooter.global_position - global_position).normalized()
-	velocity = dir * SPEED * 2.0
+		dir = (_aim_of(shooter) - global_position).normalized()
+	velocity = dir * maxf(speed, SPEED) * 2.0
 	(_mesh.material_override as StandardMaterial3D).albedo_color = Palette.CYAN * 2.2
 	Game.say("Renvoyé !", 0.8)
+
+
+func _aim_of(n: Node3D) -> Vector3:
+	if n.has_method("aim_point"):
+		return n.call("aim_point")
+	return n.global_position
