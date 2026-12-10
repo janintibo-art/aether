@@ -15,6 +15,14 @@ var _crystal: MeshInstance3D
 var _bridge_open := false
 var _cage_open := false
 
+# Deuxième zone : le Jardin des cascades
+const CASCADE := Vector3(19.0, 0, -38.0)
+var _bridge2: Array[Node3D] = []
+var _rings: Array[Dictionary] = []
+var _rings_done := 0
+var _zone2_drones := 0
+var _zone2_started := false
+
 
 func build(p: Node3D) -> void:
 	player = p
@@ -282,11 +290,7 @@ func _build_bridge_and_portal() -> void:
 	Build.tree(self, Vector3(-3.5, 0, -36.0), 1.0)
 	Build.tree(self, Vector3(3.8, 0, -32.5), 0.8)
 	_build_citadel(Vector3(0, -4.0, -78.0))
-	_portal = Portal.new()
-	_portal.position = Vector3(0, 0, -35.5)
-	add_child(_portal)
-	_portal.set_player(player)
-	_portal.entered.connect(_on_portal_entered)
+	_build_cascades()
 
 
 func _open_bridge() -> void:
@@ -322,12 +326,138 @@ func _on_drone_destroyed() -> void:
 	if _drones_left > 0:
 		Game.say("Gardien détruit. Encore %d." % _drones_left, 3.0)
 		return
-	Game.say("Le portail s'éveille. Traverse-le.", 5.0)
-	_portal.activate()
+	Game.say("Les gardiens sont tombés. Un sentier de lumière s'ouvre vers le Jardin des cascades, à droite.", 6.0)
+	_open_bridge2()
 
 
 func _on_portal_entered() -> void:
 	finished.emit()
+
+
+# ---------------------------------------------------------------- Zone 2 : le Jardin des cascades
+
+func _build_cascades() -> void:
+	# Sentier de lumière (caché) entre l'île du portail et le jardin
+	for i in range(5):
+		var seg := Node3D.new()
+		seg.position = Vector3(6.6 + i * 1.9, -30.0, -35.2 - i * 0.5)
+		add_child(seg)
+		Build.solid_box(seg, Vector3(2.0, 0.25, 2.2), Vector3(0, -0.125, 0), Palette.solid(Palette.WHITE, 0.3))
+		Build.mesh(seg, Build.box_mesh(Vector3(2.0, 0.03, 0.06)), Palette.glow(Palette.ROSE, 1.5), Vector3(0, 0.01, -1.05))
+		Build.mesh(seg, Build.box_mesh(Vector3(2.0, 0.03, 0.06)), Palette.glow(Palette.ROSE, 1.5), Vector3(0, 0.01, 1.05))
+		seg.visible = false
+		_bridge2.append(seg)
+
+	Build.island(self, CASCADE, 8.0, 10.0, Palette.CYAN)
+	Build.tree(self, CASCADE + Vector3(-4.5, 0, 3.5), 1.1)
+	Build.tree(self, CASCADE + Vector3(5.0, 0, 2.5), 0.9)
+	Build.tree(self, CASCADE + Vector3(3.0, 0, -5.5), 1.2)
+	Build.mesh(self, Build.torus_mesh(2.0, 2.1, 40, 4), Palette.glow(Palette.CYAN, 1.3), CASCADE + Vector3(0, 0.02, 0))
+
+	# Rochers suspendus d'où tombent les cascades infinies
+	var cliff := Palette.rock("island", Color(0.48, 0.45, 0.5), Color(0.78, 0.75, 0.76), Palette.CYAN, 0.0, 0.25)
+	var water := Palette.waterfall()
+	for spec in [[Vector3(9.5, 9.0, -2.0), 2.2], [Vector3(-3.0, 12.0, -10.5), 2.8], [Vector3(8.0, 7.0, -9.0), 1.8]]:
+		var top: Vector3 = CASCADE + spec[0]
+		var r: float = spec[1]
+		Build.mesh(self, Build.cyl_mesh(r, r * 0.2, r * 2.0, 9), cliff, top + Vector3(0, -r, 0))
+		Build.mesh(self, Build.cyl_mesh(r * 1.02, r * 1.02, 0.4, 9), Palette.polished(Palette.WHITE), top + Vector3(0, 0.2, 0))
+		Build.tree(self, top + Vector3(0, 0.4, 0), r * 0.35)
+		var q := QuadMesh.new()
+		q.size = Vector2(r * 0.9, 70.0)
+		var fall := Build.mesh(self, q, water, top + Vector3(0, -35.0, r * 0.55))
+		fall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fall.look_at_from_position(fall.position, fall.position + (fall.position - CASCADE) * Vector3(1, 0, 1), Vector3.UP)
+		Build.motes(self, top + Vector3(0, -6.0, r * 0.55), Vector3(r * 0.6, 4.0, 0.6), Color(0.85, 0.97, 1.0, 0.7), 40, 0.12, Vector3(0, -1.5, 0), 4.0)
+
+	# Trois anneaux suspendus au-dessus du vide : y faire passer le cristal par télékinésie
+	for spec in [[Vector3(11.0, 2.5, 3.0), Vector3(1, 0, 0.3)], [Vector3(2.0, 4.0, -11.0), Vector3(0.2, 0, -1)], [Vector3(-10.5, 6.0, -3.0), Vector3(-1, 0, -0.2)]]:
+		var pos: Vector3 = CASCADE + spec[0]
+		var n: Vector3 = (spec[1] as Vector3).normalized()
+		var ring := Node3D.new()
+		ring.position = pos
+		add_child(ring)
+		ring.look_at(pos + n, Vector3.UP)
+		var mat := Palette.unique_glow(Palette.ROSE, 1.2)
+		Build.mesh(ring, Build.torus_mesh(0.95, 1.15, 40, 6), Palette.polished(Palette.WHITE), Vector3.ZERO, Vector3(90, 0, 0))
+		Build.mesh(ring, Build.torus_mesh(0.88, 0.96, 40, 4), mat, Vector3.ZERO, Vector3(90, 0, 0))
+		_rings.append({"node": ring, "mat": mat, "done": false})
+
+	var c := AetherCube.new()
+	c.tint = Palette.ROSE
+	c.placed_color = Palette.CYAN
+	c.position = CASCADE + Vector3(-1.5, 1.0, 1.5)
+	add_child(c)
+	var ped := Build.solid_box(self, Vector3(0.8, 0.5, 0.8), CASCADE + Vector3(-1.5, 0.25, 1.5), Palette.solid(Palette.WHITE, 0.3))
+	ped.name = "SocleCascade"
+
+	_portal = Portal.new()
+	_portal.position = CASCADE + Vector3(0, 0, -6.0)
+	add_child(_portal)
+	_portal.set_player(player)
+	_portal.entered.connect(_on_portal_entered)
+
+
+func _open_bridge2() -> void:
+	for i in range(_bridge2.size()):
+		var seg := _bridge2[i]
+		var final_pos := Vector3(6.6 + i * 1.9, 0, -35.2 - i * 0.5)
+		seg.position = final_pos + Vector3(0, -6.0, 0)
+		seg.visible = true
+		var tw := create_tween()
+		tw.tween_interval(0.25 * i)
+		tw.tween_property(seg, "position", final_pos, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _physics_process(_delta: float) -> void:
+	if _rings.is_empty() or player == null:
+		return
+	if not _zone2_started and player.global_position.distance_to(CASCADE) < 7.0:
+		_zone2_started = true
+		Game.say("Le Jardin des cascades. Fais passer le cristal rose à travers les trois anneaux, par télékinésie.", 7.0)
+	for cube in get_tree().get_nodes_in_group("aether_cube"):
+		var c := cube as Node3D
+		for r in _rings:
+			if r["done"]:
+				continue
+			var ring := r["node"] as Node3D
+			if c.global_position.distance_to(ring.global_position) < 0.85:
+				r["done"] = true
+				(r["mat"] as StandardMaterial3D).albedo_color = Palette.CYAN * 2.4
+				Sfx.play_at("chime", ring.global_position, 0.0)
+				_rings_done += 1
+				if _rings_done < 3:
+					Game.say("Anneau éveillé : %d / 3" % _rings_done, 3.0)
+				else:
+					_wake_cascade_guardians()
+
+
+func _wake_cascade_guardians() -> void:
+	Game.say("Les cascades se figent… Une sentinelle et ses drones descendent du ciel !", 5.0)
+	var s := Sentinel.new()
+	s.position = CASCADE + Vector3(0, 0, -3.0)
+	s.color = Palette.ROSE
+	s.target = player.call("get_head") as Node3D
+	add_child(s)
+	s.destroyed.connect(_on_cascade_enemy_down)
+	_zone2_drones = 1
+	for spot in [Vector3(-4, 4.0, 0), Vector3(4, 4.5, -1), Vector3(0, 5.0, 4)]:
+		var d := Drone.new()
+		d.position = CASCADE + spot
+		add_child(d)
+		d.target = player.call("get_head") as Node3D
+		d.awake = true
+		d.destroyed.connect(_on_cascade_enemy_down)
+		_zone2_drones += 1
+
+
+func _on_cascade_enemy_down() -> void:
+	_zone2_drones -= 1
+	if _zone2_drones > 0:
+		Game.say("Encore %d." % _zone2_drones, 2.5)
+		return
+	Game.say("Le jardin retrouve son calme. Le portail s'éveille.", 5.0)
+	_portal.activate()
 
 
 # ---------------------------------------------------------------- Lointain

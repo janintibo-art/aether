@@ -24,14 +24,25 @@ var _crystals_done := 0
 var _drones_left := 0
 var _drones_woken := false
 
+# Deuxième zone : le puits de résonance (on grimpe en changeant de gravité)
+const SHAFT_TOP := 30.0
+const SHAFT_FRONT := -37.0
+const SHAFT_BACK := -49.0
+const SHAFT_HALF := 6.0
+var _door: Node3D
+var _shaft_crystals := 0
+var _shaft_drones := false
+
 
 func build(p: Node3D) -> void:
 	player = p
+	Game.gravity_changed.connect(_on_gravity_changed)
 	_build_environment()
 	_build_cave()
 	_build_route()
 	_build_far_side()
 	_build_crystals()
+	_build_shaft()
 	Game.say(get_title(), 4.0)
 	Game.say("La gravité est instable ici. Le gouffre est trop large pour sauter.", 5.0)
 	Game.say("Monte sur la plaque violette près du mur de gauche : tu marcheras sur le mur.", 7.0)
@@ -107,7 +118,11 @@ func _build_cave() -> void:
 		Build.solid_box(self, Vector3(1.0, TOP + 50.0, length), Vector3(side * (HALF_W + 0.5), (TOP - 50.0) * 0.5, mid_z), rock)
 	Build.solid_box(self, Vector3(HALF_W * 2.0 + 2.0, 1.0, length), Vector3(0, TOP + 0.5, mid_z), rock)
 	Build.solid_box(self, Vector3(HALF_W * 2.0, TOP + 50.0, 1.0), Vector3(0, (TOP - 50.0) * 0.5, Z_FRONT + 0.5), rock)
-	Build.solid_box(self, Vector3(HALF_W * 2.0, TOP + 50.0, 1.0), Vector3(0, (TOP - 50.0) * 0.5, Z_BACK - 0.5), rock)
+	# Fond de la caverne, percé d'une porte vers le puits
+	for side in [-1.0, 1.0]:
+		Build.solid_box(self, Vector3(HALF_W - 1.5, TOP + 50.0, 1.0), Vector3(side * (1.5 + (HALF_W - 1.5) * 0.5), (TOP - 50.0) * 0.5, Z_BACK - 0.5), rock)
+	Build.solid_box(self, Vector3(3.0, TOP - 3.5, 1.0), Vector3(0, 3.5 + (TOP - 3.5) * 0.5, Z_BACK - 0.5), rock)
+	Build.solid_box(self, Vector3(3.0, 50.0, 1.0), Vector3(0, -25.0, Z_BACK - 0.5), rock)
 
 	# Bords lumineux du gouffre
 	Build.mesh(self, Build.box_mesh(Vector3(HALF_W * 2.0, 0.05, 0.12)), Palette.glow(VIOLET, 1.8), Vector3(0, 0.02, CHASM_NEAR - 0.06))
@@ -176,11 +191,6 @@ func _build_far_side() -> void:
 		add_child(ped)
 		ped.activated.connect(_on_crystal_placed)
 
-	_portal = Portal.new()
-	_portal.position = Vector3(0, 0, -33.5)
-	add_child(_portal)
-	_portal.set_player(player)
-	_portal.entered.connect(func() -> void: finished.emit())
 
 	# Cristal 1 : sur une corniche haute du mur de droite (télékinésie)
 	Build.solid_box(self, Vector3(2.0, 0.4, 2.4), Vector3(HALF_W - 1.0, 6.0, -25.0), _rock())
@@ -363,5 +373,141 @@ func _on_drone_destroyed() -> void:
 
 
 func _open_exit() -> void:
-	Game.say("La sortie s'ouvre vers le Désert inversé.", 5.0)
+	Game.say("Le fond de la caverne s'ouvre : le puits de résonance. Il faut monter… par les murs.", 6.0)
+	if is_instance_valid(_door):
+		Sfx.play_at("portal_open", _door.global_position, 0.0)
+		_door.queue_free()
+
+
+# ---------------------------------------------------------------- Zone 2 : le puits de résonance
+
+func _build_shaft() -> void:
+	var rock := _rock()
+	var depth := SHAFT_FRONT - SHAFT_BACK
+	var mid_z := (SHAFT_FRONT + SHAFT_BACK) * 0.5
+	# Porte d'énergie (non tranchable), ouverte à la fin de la caverne
+	_door = Build.solid_box(self, Vector3(3.0, 3.5, 0.3), Vector3(0, 1.75, Z_BACK - 0.5), Palette.ghost(TURQUOISE, 0.4))
+	# Sol, murs, fond, plafond, haut du mur avant
+	Build.solid_box(self, Vector3(SHAFT_HALF * 2.0, 2.0, depth), Vector3(0, -1.0, mid_z), rock)
+	for side in [-1.0, 1.0]:
+		Build.solid_box(self, Vector3(1.0, SHAFT_TOP + 2.0, depth + 2.0), Vector3(side * (SHAFT_HALF + 0.5), SHAFT_TOP * 0.5, mid_z), rock)
+	Build.solid_box(self, Vector3(SHAFT_HALF * 2.0 + 2.0, SHAFT_TOP + 2.0, 1.0), Vector3(0, SHAFT_TOP * 0.5, SHAFT_BACK - 0.5), rock)
+	Build.solid_box(self, Vector3(SHAFT_HALF * 2.0 + 2.0, 1.0, depth + 2.0), Vector3(0, SHAFT_TOP + 0.5, mid_z), rock)
+	Build.solid_box(self, Vector3(SHAFT_HALF * 2.0 + 2.0, SHAFT_TOP - TOP, 1.0), Vector3(0, TOP + (SHAFT_TOP - TOP) * 0.5, SHAFT_FRONT + 0.5), rock)
+
+	# Plaque 1 : sol -> mur de gauche
+	var p1 := GravityPlate.new()
+	p1.target_up = Vector3.RIGHT
+	p1.player = player
+	p1.position = Vector3(-4.6, 0.0, -41.0)
+	add_child(p1)
+	# Sur le mur de gauche : un rideau de cristal à trancher, puis un moulinet à passer au ralenti
+	var slab := AetherBarrier.new()
+	slab.color = Color(0.6, 0.45, 1.0)
+	slab.position = Vector3(-SHAFT_HALF + 1.6, 5.0, mid_z)
+	add_child(slab)
+	slab.setup(Vector3(3.2, 0.08, depth + 0.2))
+	var spinner := SandBlade.new()
+	spinner.arms = 3
+	spinner.length = 5.8
+	spinner.speed = 1.9
+	spinner.player = player
+	spinner.position = Vector3(-SHAFT_HALF, 10.5, mid_z)
+	spinner.rotation_degrees = Vector3(0, 0, -90)
+	add_child(spinner)
+	spinner.hit.connect(_on_shaft_hit)
+	# Plaque 2 : mur de gauche -> mur avant (près de l'angle)
+	var p2 := GravityPlate.new()
+	p2.target_up = Vector3.FORWARD
+	p2.player = player
+	p2.position = Vector3(-SHAFT_HALF + 0.01, 16.0, SHAFT_FRONT - 1.4)
+	p2.rotation_degrees = Vector3(0, 0, -90)
+	add_child(p2)
+	# Plaque 3 : mur avant -> plafond
+	var p3 := GravityPlate.new()
+	p3.target_up = Vector3.DOWN
+	p3.player = player
+	p3.position = Vector3(-4.0, SHAFT_TOP - 1.7, SHAFT_FRONT - 0.01)
+	p3.rotation_degrees = Vector3(-90, 0, 0)
+	add_child(p3)
+	# Guides lumineux le long du chemin
+	Build.mesh(self, Build.box_mesh(Vector3(0.05, 16.0, 0.12)), Palette.glow(TURQUOISE, 1.6), Vector3(-SHAFT_HALF + 0.02, 8.0, SHAFT_FRONT - 1.4))
+	Build.mesh(self, Build.box_mesh(Vector3(0.12, 12.0, 0.05)), Palette.glow(TURQUOISE, 1.6), Vector3(-4.0, 22.0, SHAFT_FRONT - 0.02))
+
+	# Au plafond : trois cristaux de résonance à trancher, et la sortie
+	for pos in [Vector3(-3.5, SHAFT_TOP - 1.0, -42.0), Vector3(3.5, SHAFT_TOP - 1.0, -42.5), Vector3(0.0, SHAFT_TOP - 1.0, -45.0)]:
+		var c := AetherBarrier.new()
+		c.color = TURQUOISE
+		c.position = pos
+		add_child(c)
+		c.setup(Vector3(0.7, 2.0, 0.7))
+		c.cut.connect(_on_shaft_crystal)
+		var cl: Array[Transform3D] = []
+		Build.crystal_cluster_transforms(RandomNumberGenerator.new(), pos + Vector3(0, 1.0, 0), Vector3.DOWN, 0.9, cl)
+		_multimesh(cl, Palette.crystal("turquoise", Color(0.1, 0.75, 0.7), Color(0.8, 1.0, 0.98), 1.1))
+	_portal = Portal.new()
+	_portal.position = Vector3(0, SHAFT_TOP, -47.6)
+	_portal.rotation_degrees = Vector3(0, 0, 180)
+	add_child(_portal)
+	_portal.set_player(player)
+	_portal.entered.connect(func() -> void: finished.emit())
+
+	# Décor du puits : amas de cristaux, brume lumineuse, poussières
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3300
+	var violet: Array[Transform3D] = []
+	for i in range(30):
+		var pos: Vector3
+		var n: Vector3
+		match i % 3:
+			0:
+				pos = Vector3(SHAFT_HALF, rng.randf_range(1.0, SHAFT_TOP - 1.0), rng.randf_range(SHAFT_BACK + 0.5, SHAFT_FRONT - 0.5))
+				n = Vector3.LEFT
+			1:
+				pos = Vector3(rng.randf_range(-SHAFT_HALF + 0.5, SHAFT_HALF - 0.5), rng.randf_range(1.0, SHAFT_TOP - 1.0), SHAFT_BACK)
+				n = Vector3.BACK
+			_:
+				pos = Vector3(rng.randf_range(1.0, SHAFT_HALF - 0.5), 0.0, rng.randf_range(SHAFT_BACK + 0.5, SHAFT_FRONT - 0.5))
+				n = Vector3.UP
+		Build.crystal_cluster_transforms(rng, pos, n, rng.randf_range(0.6, 1.4), violet)
+	_multimesh(violet, Palette.crystal("violet", Color(0.55, 0.25, 1.0), Color(0.9, 0.8, 1.0), 1.1))
+	for y in [6.0, 14.0, 22.0]:
+		var l := OmniLight3D.new()
+		l.position = Vector3(0, y, -43.0)
+		l.light_color = TURQUOISE if y > 10.0 else VIOLET
+		l.light_energy = 1.4
+		l.omni_range = 14.0
+		add_child(l)
+	Build.motes(self, Vector3(0, SHAFT_TOP * 0.5, -43.0), Vector3(5.5, SHAFT_TOP * 0.5, 5.5), Color(0.5, 1.0, 0.9, 0.9), 160, 0.05, Vector3(0, 0.2, 0))
+
+
+func _on_shaft_hit() -> void:
+	Game.damage(1)
+	if Game.health <= 0:
+		return
+	Game.say("Le moulinet te renvoie en arrière ! Ralentis le temps (B en VR, Q sur PC).", 4.0)
+	player.call("respawn", player.get("spawn_point"), player.get("spawn_up"))
+
+
+func _on_shaft_crystal() -> void:
+	_shaft_crystals += 1
+	if _shaft_crystals < 3:
+		Game.say("Cristal de résonance brisé : %d / 3" % _shaft_crystals, 3.0)
+		return
+	Game.say("Le puits chante. La sortie s'ouvre vers le Désert inversé.", 5.0)
 	_portal.activate()
+
+
+func _on_gravity_changed(up: Vector3) -> void:
+	if player == null or player.global_position.z > SHAFT_FRONT + 0.5:
+		return
+	get_tree().create_timer(0.6, true, false, true).timeout.connect(func() -> void:
+		player.set("spawn_point", player.global_position)
+		player.set("spawn_up", up))
+	if up.is_equal_approx(Vector3.RIGHT):
+		Game.say("Tourne-toi vers le haut du mur et grimpe. Attention au moulinet : ralentis le temps.", 6.0)
+	elif up.is_equal_approx(Vector3.FORWARD):
+		Game.say("Continue à monter le long de ce mur, jusqu'à la plaque près du plafond.", 5.0)
+	if up.y < -0.5 and not _shaft_drones:
+		_shaft_drones = true
+		Game.say("Tu marches au plafond du puits. Tranche les trois cristaux de résonance.", 5.0)

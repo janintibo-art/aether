@@ -12,7 +12,8 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Lame énergétique : trancher la membrane, frapper les drones.
 - Bouclier énergétique : bloquer et renvoyer les tirs des drones.
 - Manipulation temporelle : ralentir le temps 4 s (recharge 6 s).
-- Pont de lumière, 2 drones gardiens, portail vers le monde suivant (fin du prototype).
+- Pont de lumière, 2 drones gardiens.
+- Zone 2, le Jardin des cascades : 3 anneaux à traverser avec un cube, puis une sentinelle rose et 3 drones avant le portail.
 - Confort VR : déplacement continu ou téléportation seule, rotation par crans ou fluide, vignettage, mode assis.
 - Sans casque, l'.exe se joue au clavier et à la souris.
 
@@ -21,7 +22,8 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Toits d'une métropole éteinte au crépuscule (gris froid, orange, bleu nuit).
 - Portails liés : on les traverse à pied, et les objets tenus ou lancés les traversent aussi.
 - Trancher le verrou du portail, passer sur la tour des sentinelles, rapporter 2 cœurs d'énergie,
-  vaincre les drones orange, prendre la sortie.
+  vaincre les drones orange.
+- Zone 2 : navette vers le relais (drones pendant le trajet), noyau géant protégé par 3 conduits à trancher, portail sur le toit.
 - Sur PC, F5 passe directement au monde suivant (pour tester).
 
 ## Monde 3 — Les Profondeurs de cristal
@@ -30,19 +32,22 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Gravité : une plaque violette fait basculer la gravité, on marche sur le mur pour franchir le gouffre.
   La bascule passe par un court fondu au noir, sans rotation imposée de la vue.
 - Rideau de cristal à trancher, sentinelle sur un pilier, 2 cristaux de résonance, drones de cristal.
+- Zone 2, le puits de résonance : 3 plaques de gravité (sol, mur, plafond), un moulinet sur le mur, 3 cristaux au plafond, portail suspendu.
 
 ## Monde 4 — Le Désert inversé
 
 - Sable doré, obsidienne et ambre ; le ciel est une mer de dunes, un soleil d'ambre géant.
 - Une rampe mène à une plaque qui retourne la gravité : la route passe au plafond, au-dessus du vide.
 - Deux moulinets de sable trop rapides : ralentir le temps pour passer. Un voile de sable à trancher.
-- Retour sur la mesa : 2 cœurs d'ambre (obélisque, cage), sentinelle, drones, portail.
+- Retour sur la mesa : 2 cœurs d'ambre (obélisque, cage), sentinelle, drones.
+- Zone 2, le temple du sablier : une dalle ouvre la porte 2 s seulement (ralentir le temps pour passer), 2 sentinelles d'ambre, puis une plaque renvoie au plafond où attend le portail.
 
 ## Monde 5 — Le Cœur de l'Aether
 
 - Station entre les dimensions : noir profond, blanc et bleu électrique, anneaux géants, Cœur d'énergie animé.
 - Construction : attirer par télékinésie des fragments flottants et les emboîter dans les silhouettes bleues pour reconstruire le passage.
-- Arène de trois gardiens (bouclier pour renvoyer les tirs, lame), puis la porte du Cœur s'ouvre.
+- Arène de trois gardiens (bouclier pour renvoyer les tirs, lame), puis la porte s'ouvre.
+- Zone 2, l'Écho du Gardien : reconstruire le pont sous les tirs de drones, briser 3 pylônes gardés par des lames de lumière (ralentir le temps), vaincre l'Écho géant ; un pont de lumière mène au Cœur.
 - La vérité sur le joueur et la Grande Fracture, puis trois fins au choix : Restaurer, Créer, Libérer.
 
 ## Menus et sauvegarde

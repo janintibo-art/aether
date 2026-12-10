@@ -410,3 +410,26 @@ static func tech_floor(key: String, base: Color, line: Color, cell: float = 2.0)
 
 static func heart() -> ShaderMaterial:
 	return shader_material("heart", HEART_SHADER % NOISE_LIB)
+
+
+## Cascade : rideau d'eau animé (stries qui tombent), translucide.
+const WATERFALL_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
+uniform vec3 color : source_color = vec3(0.7, 0.92, 1.0);
+uniform float speed = 1.2;
+void fragment() {
+	float col = floor(UV.x * 24.0);
+	float jitter = fract(sin(col * 12.9898) * 43758.5453);
+	float flow = fract(UV.y * (2.0 + jitter) - TIME * speed * (0.8 + jitter * 0.6));
+	float streak = smoothstep(0.0, 0.5, flow) * smoothstep(1.0, 0.6, flow);
+	float edge = smoothstep(0.0, 0.12, UV.x) * smoothstep(1.0, 0.88, UV.x);
+	float fade = smoothstep(1.0, 0.75, UV.y) * smoothstep(0.0, 0.03, UV.y);
+	ALBEDO = mix(color, vec3(1.0), streak * 0.7);
+	ALPHA = (0.28 + streak * 0.5) * edge * fade;
+}
+"""
+
+
+static func waterfall() -> ShaderMaterial:
+	return shader_material("waterfall", WATERFALL_SHADER)

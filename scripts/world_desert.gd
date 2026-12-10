@@ -28,6 +28,18 @@ var _drones_left := 0
 var _drones_woken := false
 var _stage := 0
 
+# Deuxième zone : le temple du sablier
+const TEMPLE_Z := -80.0
+const DOOR_Z := -78.0
+const HALL_CEIL := 10.0
+var _gate: Node3D
+var _door: AnimatableBody3D
+var _door_open_time := 0.0
+var _door_was_open := false
+var _temple_guards := 0
+var _temple_plate_done := false
+var _temple_msg := false
+
 
 func build(p: Node3D) -> void:
 	player = p
@@ -37,6 +49,7 @@ func build(p: Node3D) -> void:
 	_build_ceiling_road()
 	_build_mesa()
 	_build_decor()
+	_build_temple()
 	Game.say(get_title(), 4.0)
 	Game.say("Ici, le désert pend au-dessus du vide. Le chemin passe… par le plafond.", 6.0)
 	Game.say("Monte la rampe et avance sur la plaque ambrée.", 5.0)
@@ -301,11 +314,6 @@ func _build_mesa() -> void:
 		add_child(ped)
 		ped.activated.connect(_on_core_placed)
 
-	_portal = Portal.new()
-	_portal.position = Vector3(0, MESA_Y, -58.5)
-	add_child(_portal)
-	_portal.set_player(player)
-	_portal.entered.connect(func() -> void: finished.emit())
 
 	# Cœur 1 : au sommet d'un obélisque d'obsidienne (télékinésie)
 	var obelisk := Vector3(6.0, MESA_Y, -47.0)
@@ -428,9 +436,10 @@ func _multimesh(m: Mesh, transforms: Array[Transform3D], mat: Material) -> void:
 
 # ---------------------------------------------------------------- Déroulé
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if player == null:
 		return
+	_temple_process(delta)
 	var up: Vector3 = player.get("up_dir")
 	var pos := player.global_position
 	match _stage:
@@ -446,7 +455,7 @@ func _physics_process(_delta: float) -> void:
 				_checkpoint(Vector3(0, CEIL - 0.05, -30.0), Vector3.DOWN)
 				Game.say("Un voile de sable durci barre la route : tranche-le.", 4.0)
 		2:
-			if up.y > 0.5 and pos.z < MESA_NEAR + 1.0 and pos.y > MESA_Y - 1.0:
+			if up.y > 0.5 and pos.z < MESA_NEAR + 1.0 and pos.y > MESA_Y - 1.0 and pos.z > MESA_FAR:
 				_stage = 3
 				_checkpoint(Vector3(0, MESA_Y + 0.1, -43.0), Vector3.UP)
 				Game.say("La mesa d'ambre. Pose les 2 cœurs sur les socles.", 5.0)
@@ -498,5 +507,122 @@ func _on_drone_destroyed() -> void:
 
 
 func _open_exit() -> void:
-	Game.say("La sortie s'ouvre vers le Cœur de l'Aether.", 5.0)
+	Game.say("Au bout de la mesa, la porte d'ambre s'efface : le temple du sablier.", 5.0)
+	if is_instance_valid(_gate):
+		Sfx.play_at("portal_open", _gate.global_position, 0.0)
+		_gate.queue_free()
+
+
+# ---------------------------------------------------------------- Zone 2 : le temple du sablier
+
+func _build_temple() -> void:
+	var stone := _stone()
+	var sand := _sand()
+	var y := MESA_Y
+	# Porte d'énergie au bout de la mesa, chaussée, plateforme du temple
+	_gate = Build.solid_box(self, Vector3(3.4, 3.5, 0.25), Vector3(0, y + 1.75, MESA_FAR - 0.1), Palette.ghost(AMBER, 0.4))
+	Build.solid_box(self, Vector3(3.0, 1.0, 4.2), Vector3(0, y - 0.5, MESA_FAR - 2.0), stone)
+	Build.solid_box(self, Vector3(14.0, 1.0, 28.0), Vector3(0, y - 0.5, TEMPLE_Z), sand)
+	Build.mesh(self, Build.box_mesh(Vector3(13.6, 24.0, 27.6)), stone, Vector3(0, y - 13.0, TEMPLE_Z))
+	Build.mesh(self, Build.cyl_mesh(8.0, 0.5, 20.0, 8), stone, Vector3(0, y - 35.0, TEMPLE_Z))
+	for x in [-7.02, 7.02]:
+		Build.mesh(self, Build.box_mesh(Vector3(0.08, 0.08, 28.0)), Palette.glow(AMBER, 1.8), Vector3(x, y - 0.02, TEMPLE_Z))
+
+	# Dalle de pression et sablier géant
+	Build.mesh(self, Build.cyl_mesh(0.9, 1.0, 0.08, 24), Palette.polished(OBSIDIAN, 0.2, 0.5), Vector3(0, y + 0.04, -68.5))
+	Build.mesh(self, Build.torus_mesh(0.78, 0.9, 32, 4), Palette.glow(GOLD, 1.8), Vector3(0, y + 0.09, -68.5))
+	for side in [-1.0, 1.0]:
+		var hg := Vector3(side * 5.0, y, -71.0)
+		Build.mesh(self, Build.cyl_mesh(0.0, 0.9, 1.5, 12), Palette.ghost(GOLD, 0.35), hg + Vector3(0, 0.75, 0))
+		Build.mesh(self, Build.cyl_mesh(0.9, 0.0, 1.5, 12), Palette.ghost(GOLD, 0.35), hg + Vector3(0, 2.25, 0))
+		Build.mesh(self, Build.cyl_mesh(1.0, 1.0, 0.2, 12), _obsidian(), hg + Vector3(0, 3.1, 0))
+		Build.mesh(self, Build.cyl_mesh(1.0, 1.0, 0.2, 12), _obsidian(), hg + Vector3(0, 0.0, 0))
+		Build.motes(self, hg + Vector3(0, 1.4, 0), Vector3(0.05, 0.6, 0.05), Color(1.0, 0.8, 0.45, 1.0), 40, 0.05, Vector3(0, -3.0, 0), 0.5)
+
+	# Mur et porte qui se referme vite
+	for side in [-1.0, 1.0]:
+		Build.solid_box(self, Vector3(5.8, 4.0, 0.6), Vector3(side * (1.2 + 2.9), y + 2.0, DOOR_Z), stone)
+	Build.solid_box(self, Vector3(2.4, 1.0, 0.6), Vector3(0, y + 3.5, DOOR_Z), stone)
+	Build.mesh(self, Build.box_mesh(Vector3(14.0, 0.1, 0.64)), Palette.glow(AMBER, 1.8), Vector3(0, y + 4.0, DOOR_Z))
+	_door = AnimatableBody3D.new()
+	_door.position = Vector3(0, y + 1.5, DOOR_Z)
+	_door.collision_layer = Build.LAYER_WORLD
+	add_child(_door)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.4, 3.0, 0.4)
+	cs.shape = box
+	_door.add_child(cs)
+	Build.mesh(_door, Build.box_mesh(Vector3(2.4, 3.0, 0.4)), _obsidian(), Vector3.ZERO)
+	Build.mesh(_door, Build.box_mesh(Vector3(0.1, 2.6, 0.44)), Palette.glow(GOLD, 2.0), Vector3.ZERO)
+
+	# Salle des gardiens : piliers, deux sentinelles
+	for spec in [Vector3(-2.8, 0, -84.0), Vector3(2.8, 0, -85.0)]:
+		Build.solid_box(self, Vector3(1.0, 3.2, 1.0), Vector3(spec.x, y + 1.6, spec.z), stone)
+		Build.mesh(self, Build.box_mesh(Vector3(1.04, 0.06, 1.04)), Palette.glow(AMBER, 1.6), Vector3(spec.x, y + 2.4, spec.z))
+	for x in [-4.0, 4.0]:
+		Build.solid_box(self, Vector3(1.4, 0.5, 1.4), Vector3(x, y + 0.25, -90.5), _obsidian())
+		var s := Sentinel.new()
+		s.color = AMBER
+		s.awake = false
+		s.position = Vector3(x, y + 0.5, -90.5)
+		s.target = player.call("get_head") as Node3D
+		add_child(s)
+		s.destroyed.connect(_on_temple_guard_down)
+		_temple_guards += 1
+	# Plafond de la salle : la sortie y est suspendue
+	Build.solid_box(self, Vector3(14.0, 1.0, 15.6), Vector3(0, HALL_CEIL + 0.5, -86.5), stone)
+	Build.mesh(self, Build.box_mesh(Vector3(14.0, 0.06, 0.1)), Palette.glow(AMBER, 1.8), Vector3(0, HALL_CEIL - 0.03, -78.75))
+	_portal = Portal.new()
+	_portal.position = Vector3(0, HALL_CEIL, -91.5)
+	_portal.rotation_degrees = Vector3(0, 0, 180)
+	add_child(_portal)
+	_portal.set_player(player)
+	_portal.entered.connect(func() -> void: finished.emit())
+	Build.motes(self, Vector3(0, y + 2.0, -82.0), Vector3(6.5, 2.0, 12.0), Color(1.0, 0.75, 0.4, 0.85), 120, 0.05, Vector3(0.1, 0.0, 0))
+	var l := OmniLight3D.new()
+	l.position = Vector3(0, y + 2.5, -85.0)
+	l.light_color = AMBER
+	l.light_energy = 1.3
+	l.omni_range = 14.0
+	add_child(l)
+
+
+func _temple_process(delta: float) -> void:
+	if _door == null:
+		return
+	var pos := player.global_position
+	var on_plate := Vector2(pos.x, pos.z + 68.5).length() < 0.9 and absf(pos.y - MESA_Y) < 1.0
+	if on_plate:
+		if _door_open_time <= 0.0:
+			Sfx.play_at("portal_open", _door.global_position, -4.0, 1.6)
+			if not _temple_msg:
+				_temple_msg = true
+				Game.say("La porte ne reste ouverte qu'un instant… Ralentis le temps et cours !", 5.0)
+		_door_open_time = 2.0
+	# Le temps du jeu s'écoule (delta est ralenti par la manipulation temporelle)
+	_door_open_time = maxf(_door_open_time - delta, 0.0)
+	var open := _door_open_time > 0.0
+	var target_y := MESA_Y + (4.6 if open else 1.5)
+	_door.position.y = move_toward(_door.position.y, target_y, delta * (12.0 if open else 8.0))
+	if pos.z < DOOR_Z - 1.0 and pos.y > MESA_Y - 1.0 and player.get("up_dir").y > 0.5 and _stage < 4:
+		_stage = 4
+		_checkpoint(Vector3(0, MESA_Y + 0.1, DOOR_Z - 1.5), Vector3.UP)
+		for s in find_children("*", "Sentinel", true, false):
+			if s.global_position.z < -88.0:
+				s.awake = true
+		Game.say("Deux sentinelles gardent la salle. Renvoie leurs tirs.", 4.0)
+
+
+func _on_temple_guard_down() -> void:
+	_temple_guards -= 1
+	if _temple_guards > 0:
+		Game.say("Sentinelle détruite. Encore une.", 3.0)
+		return
+	Game.say("La salle se tait. Une plaque s'allume : la sortie est au plafond.", 5.0)
+	var p := GravityPlate.new()
+	p.target_up = Vector3.DOWN
+	p.player = player
+	p.position = Vector3(0, MESA_Y, -87.5)
+	add_child(p)
 	_portal.activate()

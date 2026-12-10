@@ -150,9 +150,12 @@ func respawn(at: Vector3, up: Vector3 = Vector3.UP) -> void:
 	up_dir = up
 	up_direction = up
 	rotation = Vector3.ZERO
-	if up.dot(Vector3.UP) < -0.5:
-		# Tête en bas (plafond) : demi-tour autour de l'axe Z, regard vers -Z conservé.
-		global_basis = Basis(Vector3.BACK, PI)
+	if not up.is_equal_approx(Vector3.UP):
+		# Point de reprise sur un mur ou au plafond : on oriente le corps selon « up ».
+		# Sur un mur, on regarde vers le haut du mur ; au plafond, vers -Z.
+		var fwd := Vector3.UP if absf(up.y) < 0.5 else Vector3.FORWARD
+		fwd = (fwd - up * fwd.dot(up)).normalized()
+		global_basis = Basis(fwd.cross(up).normalized(), up, -fwd)
 	if xr_mode:
 		origin.position = Vector3(0.0, SEATED_OFFSET if Game.seated else 0.0, 0.0)
 		XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)

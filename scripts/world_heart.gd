@@ -11,9 +11,12 @@ const BLUE := Color(0.2, 0.55, 1.0)
 const ICE := Color(0.75, 0.9, 1.0)
 const WHITE := Color(0.93, 0.95, 0.99)
 const BLACK := Color(0.02, 0.025, 0.04)
-const HEART_POS := Vector3(0, 7.0, -76.0)
+const HEART_POS := Vector3(0, 7.0, -106.0)
 const ARENA := Vector3(0, 0, -26.0)
 const ARENA_R := 10.0
+const ECHO := Vector3(0, 0, -57.0)
+const ECHO_R := 9.0
+const CH := -30.0  # décalage de la chambre du Cœur (après la zone de l'Écho)
 
 var _stage := 0
 var _slots_filled := 0
@@ -26,6 +29,14 @@ var _choices_active := false
 var _ended := false
 var _heart_light: OmniLight3D
 var _sentinels: Array[Sentinel] = []
+var _echo: Sentinel
+var _pylons_left := 0
+var _pylon_beams: Array[Node3D] = []
+var _echo_spinners: Array[SandBlade] = []
+var _echo_drones := 0
+var _echo_bridge: Array[Node3D] = []
+var _echo_slots := 0
+var _echo_drones_woken := false
 
 
 func build(p: Node3D) -> void:
@@ -34,6 +45,7 @@ func build(p: Node3D) -> void:
 	_build_space()
 	_build_start()
 	_build_arena()
+	_build_echo()
 	_build_chamber()
 	Game.say(get_title(), 4.0)
 	Game.say("Une station entre les dimensions. Le passage vers le Cœur est brisé.", 5.0)
@@ -82,7 +94,7 @@ func _build_environment() -> void:
 	key.directional_shadow_max_distance = 60.0
 	add_child(key)
 
-	for spot in [Vector3(0, 4, 4), Vector3(0, 5, -26), Vector3(0, 5, -50)]:
+	for spot in [Vector3(0, 4, 4), Vector3(0, 5, -26), Vector3(0, 6, -57), Vector3(0, 5, -80)]:
 		var l := OmniLight3D.new()
 		l.position = spot
 		l.light_color = BLUE
@@ -158,7 +170,7 @@ func _build_space() -> void:
 	for i in range(34):
 		var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.6, 0.8), rng.randf_range(-1, 1)).normalized()
 		var pos := HEART_POS + d * rng.randf_range(45.0, 120.0)
-		if absf(pos.x) < 22.0 and pos.z > -70.0 and pos.y > -20.0 and pos.y < 25.0:
+		if absf(pos.x) < 22.0 and pos.z > -100.0 and pos.y > -20.0 and pos.y < 25.0:
 			pos.x += 30.0 * signf(pos.x + 0.01)
 		var s := Vector3(rng.randf_range(4, 10), rng.randf_range(4, 14), rng.randf_range(4, 10))
 		modules.append(Transform3D(Basis.from_euler(Vector3(0, rng.randf() * TAU, 0)) * Basis.from_scale(s), pos))
@@ -170,11 +182,11 @@ func _build_space() -> void:
 	# Fond lumineux de la faille, très loin dessous
 	for k in range(4):
 		var rr := 40.0 + k * 35.0
-		var t := Build.mesh(self, Build.torus_mesh(rr, rr + 1.2, 96, 4), Palette.glow(BLUE if k % 2 == 0 else ICE, 1.2 - k * 0.2), Vector3(0, -140.0 - k * 10.0, -30.0))
+		var t := Build.mesh(self, Build.torus_mesh(rr, rr + 1.2, 96, 4), Palette.glow(BLUE if k % 2 == 0 else ICE, 1.2 - k * 0.2), Vector3(0, -140.0 - k * 10.0, -50.0))
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Flux de données vers le Cœur
-	Build.motes(self, Vector3(0, 3.0, -30.0), Vector3(10.0, 5.0, 36.0), Color(0.45, 0.75, 1.0, 0.9), 220, 0.05, Vector3(0, 0, -0.35))
+	Build.motes(self, Vector3(0, 3.0, -45.0), Vector3(10.0, 5.0, 50.0), Color(0.45, 0.75, 1.0, 0.9), 220, 0.05, Vector3(0, 0, -0.35))
 	Build.motes(self, HEART_POS, Vector3(9.0, 9.0, 9.0), Color(0.8, 0.92, 1.0, 0.9), 120, 0.09, Vector3.ZERO, 5.0)
 
 
@@ -278,34 +290,197 @@ func _on_guardian_destroyed() -> void:
 	if _guardians_left > 0:
 		Game.say("Gardien détruit. Encore %d." % _guardians_left, 3.0)
 		return
-	Game.say("Les gardiens sont tombés. La porte du Cœur s'ouvre.", 5.0)
+	Game.say("Les gardiens sont tombés. La porte s'ouvre… mais le pont vers le Cœur est en ruine.", 5.0)
 	if is_instance_valid(_gate):
 		Sfx.play_at("portal_open", _gate.global_position, 2.0)
 		_gate.queue_free()
 
 
+# ---------------------------------------------------------------- Zone 2 : l'Écho du Gardien
+
+func _build_echo() -> void:
+	# Pont brisé à reconstruire entre le couloir et l'arène de l'Écho
+	for z in [-43.125, -46.375]:
+		var slot := BuildSlot.new()
+		slot.size = Vector3(2.6, 0.35, 3.25)
+		slot.position = Vector3(0, -0.175, z)
+		add_child(slot)
+		slot.filled_signal.connect(_on_echo_slot_filled)
+	for pos in [Vector3(-7.0, 1.0, -40.0), Vector3(7.5, 1.8, -44.0), Vector3(-6.5, 0.6, -49.5)]:
+		var f := BuildFragment.new()
+		f.size = Vector3(2.6, 0.35, 3.25)
+		f.color = BLUE
+		f.position = pos
+		add_child(f)
+
+	# Arène de l'Écho
+	Build.solid_cylinder(self, ECHO_R, 1.0, ECHO - Vector3(0, 0.5, 0), _floor(), 48)
+	_platform_underside(ECHO, ECHO_R, 11.0)
+	Build.mesh(self, Build.torus_mesh(ECHO_R - 0.08, ECHO_R + 0.04, 64, 4), Palette.glow(BLUE, 1.8), ECHO + Vector3(0, 0.01, 0))
+	Build.mesh(self, Build.torus_mesh(6.0, 6.08, 64, 4), Palette.glow(ICE, 1.2), ECHO + Vector3(0, 0.01, 0))
+
+	# L'Écho : un gardien géant, invulnérable tant que ses pylônes l'alimentent
+	Build.solid_cylinder(self, 1.3, 0.8, ECHO + Vector3(0, 0.4, 0), _white(), 24)
+	Build.mesh(self, Build.torus_mesh(1.3, 1.38, 32, 4), Palette.glow(BLUE, 2.0), ECHO + Vector3(0, 0.78, 0))
+	_echo = Sentinel.new()
+	_echo.color = Color(0.55, 0.85, 1.0)
+	_echo.health = 999
+	_echo.awake = false
+	_echo.position = ECHO + Vector3(0, 0.8, 0)
+	_echo.target = player.call("get_head") as Node3D
+	add_child(_echo)
+	_echo.scale = Vector3.ONE * 2.0
+	_echo.destroyed.connect(_on_echo_destroyed)
+	for spec in [[2.6, Vector3(70, 0, 20)], [3.2, Vector3(-60, 0, 30)]]:
+		var ring := Node3D.new()
+		ring.position = ECHO + Vector3(0, 4.0, 0)
+		ring.rotation_degrees = spec[1]
+		add_child(ring)
+		var r: float = spec[0]
+		Build.mesh(ring, Build.torus_mesh(r, r + 0.12, 48, 4), Palette.glow(ICE, 1.8), Vector3.ZERO)
+		_heart_rings.append(ring)
+
+	# Trois pylônes de cristal, chacun gardé par un moulinet de lumière
+	for k in range(3):
+		var a := PI * 0.5 + PI / 3.0 + TAU * k / 3.0
+		var pos := ECHO + Vector3(cos(a), 0, sin(a)) * 6.0
+		var spinner := SandBlade.new()
+		spinner.color = BLUE
+		spinner.trail_color = Color(0.7, 0.88, 1.0, 0.85)
+		spinner.arms = 3
+		spinner.length = 2.6
+		spinner.speed = 3.4
+		spinner.player = player
+		spinner.position = pos
+		add_child(spinner)
+		spinner.hit.connect(_on_echo_spinner_hit)
+		_echo_spinners.append(spinner)
+		var crystal := AetherBarrier.new()
+		crystal.color = Color(0.4, 0.75, 1.0)
+		crystal.position = pos + Vector3(0, 1.95, 0)
+		add_child(crystal)
+		crystal.setup(Vector3(0.5, 1.4, 0.5))
+		crystal.cut.connect(_on_pylon_cut.bind(k))
+		var from := pos + Vector3(0, 2.6, 0)
+		var to := ECHO + Vector3(0, 3.6, 0)
+		var beam := Build.mesh(self, Build.box_mesh(Vector3(0.07, 0.07, from.distance_to(to))), Palette.glow(Color(0.55, 0.85, 1.0), 2.4), (from + to) * 0.5)
+		beam.look_at(to, Vector3.UP)
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pylon_beams.append(beam)
+	_pylons_left = 3
+
+	# Pont de lumière vers la chambre du Cœur (apparaît quand l'Écho tombe)
+	for i in range(3):
+		var seg := Build.solid_box(self, Vector3(2.6, 0.3, 1.9), Vector3(0, -6.15, -66.9 - i * 1.9), Palette.glow(BLUE, 1.2))
+		seg.visible = false
+		_echo_bridge.append(seg)
+	var l := OmniLight3D.new()
+	l.position = ECHO + Vector3(0, 5.0, 0)
+	l.light_color = ICE
+	l.light_energy = 1.2
+	l.omni_range = 16.0
+	add_child(l)
+
+
+func _on_echo_slot_filled() -> void:
+	_echo_slots += 1
+	if _echo_slots < 2:
+		Game.say("Pont : 1 / 2. Avance sur le fragment pour poser le suivant.", 4.0)
+	else:
+		Game.say("Le pont tient. Quelque chose d'immense t'attend de l'autre côté…", 4.0)
+
+
+func _spawn_echo_drones(spots: Array) -> void:
+	for s in spots:
+		var d := Drone.new()
+		d.eye_color = BLUE
+		d.position = s
+		add_child(d)
+		d.target = player.call("get_head") as Node3D
+		d.awake = true
+		_echo_drones += 1
+		d.destroyed.connect(_on_echo_drone_down)
+
+
+func _on_echo_drone_down() -> void:
+	_echo_drones -= 1
+	if _echo_drones > 0:
+		Game.say("Drone détruit. Encore %d." % _echo_drones, 2.5)
+
+
+func _wake_echo() -> void:
+	if _echo.awake:
+		return
+	_echo.awake = true
+	Sfx.play_at("portal_open", _echo.global_position, 0.0, 0.6)
+	Game.say("L'Écho du Gardien. Trois pylônes le rendent invulnérable.", 5.0)
+	Game.say("Ralentis le temps pour franchir les lames bleues, puis tranche chaque cristal.", 6.0)
+
+
+func _on_echo_spinner_hit() -> void:
+	Game.damage(1)
+	if Game.health <= 0:
+		return
+	Game.say("La lame de lumière te repousse ! Ralentis le temps (B en VR, Q sur PC).", 4.0)
+	var hud: Node = player.get("hud")
+	if hud != null and hud.has_method("blackout"):
+		hud.call("blackout", 0.12, 0.3)
+	player.call("respawn", player.get("spawn_point"), Vector3.UP)
+
+
+func _on_pylon_cut(k: int) -> void:
+	_pylons_left -= 1
+	if is_instance_valid(_pylon_beams[k]):
+		_pylon_beams[k].queue_free()
+	if is_instance_valid(_echo_spinners[k]):
+		_echo_spinners[k].queue_free()
+	if _pylons_left > 0:
+		Game.say("Pylône brisé. Encore %d." % _pylons_left, 3.0)
+		return
+	_echo.health = 5
+	Game.say("L'Écho est à découvert ! Renvoie ses tirs avec le bouclier, ou tranche-le.", 5.0)
+	_spawn_echo_drones([Vector3(-4, 4.5, -52), Vector3(4, 5.0, -62)])
+
+
+func _on_echo_destroyed() -> void:
+	_stage = 3
+	player.set("spawn_point", ECHO + Vector3(0, 0.1, -6.5))
+	for sp in _echo_spinners:
+		if is_instance_valid(sp):
+			sp.queue_free()
+	Game.say("L'Écho s'éteint. Un pont de lumière se forme vers le Cœur.", 5.0)
+	Sfx.play_at("portal_open", ECHO + Vector3(0, 0, -9.0), 0.0)
+	for i in range(_echo_bridge.size()):
+		var seg := _echo_bridge[i]
+		seg.visible = true
+		var tw := create_tween()
+		tw.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		tw.tween_interval(0.25 * i)
+		tw.tween_property(seg, "position:y", -0.15, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 # ---------------------------------------------------------------- Chambre du Cœur et fins
 
 func _build_chamber() -> void:
-	Build.solid_box(self, Vector3(16, 1, 24.5), Vector3(0, -0.5, -53.75), _floor())
-	_platform_underside(Vector3(0, 0, -53.75), 11.0, 14.0)
+	Build.solid_box(self, Vector3(16, 1, 24.5), Vector3(0, -0.5, -53.75 + CH), _floor())
+	_platform_underside(Vector3(0, 0, -53.75 + CH), 11.0, 14.0)
 	for x in [-8.02, 8.02]:
-		Build.mesh(self, Build.box_mesh(Vector3(0.06, 1.0, 24.5)), Palette.glow(BLUE, 1.6), Vector3(x, -0.5, -53.75))
+		Build.mesh(self, Build.box_mesh(Vector3(0.06, 1.0, 24.5)), Palette.glow(BLUE, 1.6), Vector3(x, -0.5, -53.75 + CH))
 	# Colonnade blanche
-	for z in [-44.0, -50.0, -56.0, -62.0]:
+	for z in [-44.0 + CH, -50.0 + CH, -56.0 + CH, -62.0 + CH]:
 		for x in [-7.2, 7.2]:
 			Build.solid_box(self, Vector3(0.8, 7.0, 0.8), Vector3(x, 3.5, z), _white())
 			Build.mesh(self, Build.box_mesh(Vector3(0.84, 0.06, 0.84)), Palette.glow(BLUE, 1.8), Vector3(x, 6.0, z))
 	# Conduits d'énergie vers le Cœur
 	for x in [-5.0, 5.0]:
-		var c := Build.mesh(self, Build.cyl_mesh(0.18, 0.18, 14.0, 8), Palette.glow(BLUE, 2.0), Vector3(x * 0.6, 3.0, -70.0), Vector3(-75, 0, 0))
+		var c := Build.mesh(self, Build.cyl_mesh(0.18, 0.18, 14.0, 8), Palette.glow(BLUE, 2.0), Vector3(x * 0.6, 3.0, -70.0 + CH), Vector3(-75, 0, 0))
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# Les trois lumières du choix
 	var specs := [
-		["Restaurer\nl'ancien monde", Vector3(-5.0, 0, -59.0), WHITE, "restore"],
-		["Créer une nouvelle\ncivilisation", Vector3(0.0, 0, -60.5), Color(0.3, 0.65, 1.0), "create"],
-		["Libérer\nl'Aether", Vector3(5.0, 0, -59.0), Color(1.0, 0.55, 0.85), "free"],
+		["Restaurer\nl'ancien monde", Vector3(-5.0, 0, -59.0 + CH), WHITE, "restore"],
+		["Créer une nouvelle\ncivilisation", Vector3(0.0, 0, -60.5 + CH), Color(0.3, 0.65, 1.0), "create"],
+		["Libérer\nl'Aether", Vector3(5.0, 0, -59.0 + CH), Color(1.0, 0.55, 0.85), "free"],
 	]
 	for spec in specs:
 		var pos: Vector3 = spec[1]
@@ -390,11 +565,20 @@ func _physics_process(_delta: float) -> void:
 						s.awake = true
 				Game.say("Trois gardiens protègent le Cœur. Renvoie leurs tirs avec le bouclier, ou tranche-les.", 6.0)
 		1:
-			if pos.z < -42.0 and pos.y > -1.0:
+			if pos.z < ECHO.z + ECHO_R - 0.6 and pos.y > -1.0 and absf(pos.x) < ECHO_R:
 				_stage = 2
-				player.set("spawn_point", Vector3(0, 0.1, -44.0))
+				player.set("spawn_point", ECHO + Vector3(0, 0.1, ECHO_R - 1.2))
+				_wake_echo()
+			elif pos.z < -41.0 and pos.y > -1.0 and not _echo_drones_woken:
+				_echo_drones_woken = true
+				Game.say("Le pont est brisé. Reconstruis-le avec les fragments… et méfie-toi des drones.", 6.0)
+				_spawn_echo_drones([Vector3(-5, 4.0, -46), Vector3(5, 5.0, -45)])
+		3:
+			if pos.z < -42.0 + CH and pos.y > -1.0:
+				_stage = 4
+				player.set("spawn_point", Vector3(0, 0.1, -44.0 + CH))
 				_tell_truth()
-		2:
+		4:
 			if _choices_active and not _ended:
 				for c in _choices:
 					var d: Vector3 = c["pos"]
