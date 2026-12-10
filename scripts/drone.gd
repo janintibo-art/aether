@@ -34,6 +34,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	_orbit_angle = randf() * TAU
+	Sfx.loop_on(self, "drone_hum", -12.0, 2.0)
 	_body = Node3D.new()
 	add_child(_body)
 	var shell := Build.mesh(_body, Build.sphere_mesh(0.32, 16, 8), Palette.solid(Palette.WHITE, 0.25, 0.2), Vector3.ZERO)
@@ -138,6 +139,7 @@ func _take_damage(amount: int) -> void:
 
 func _die() -> void:
 	_dead = true
+	Sfx.play_at("explosion", global_position, 0.0)
 	collision_layer = 0
 	destroyed.emit()
 	var flash := Build.mesh(get_parent(), Build.sphere_mesh(0.5, 12, 6), Palette.ghost(Palette.CYAN, 0.6), global_position)

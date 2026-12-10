@@ -22,6 +22,7 @@ func _ready() -> void:
 
 func launch(from: Vector3, dir: Vector3, by: Node3D) -> void:
 	global_position = from
+	Sfx.play_at("orb_fire", from, -4.0)
 	velocity = dir * speed
 	shooter = by
 
@@ -68,6 +69,7 @@ func _physics_process(delta: float) -> void:
 
 func _reflect(shield: EnergyShield) -> void:
 	reflected = true
+	Sfx.play_at("shield_block", global_position, 0.0)
 	_life = LIFETIME
 	var dir := velocity.normalized().bounce(shield.normal())
 	if is_instance_valid(shooter):

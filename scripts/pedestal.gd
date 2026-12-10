@@ -45,6 +45,7 @@ func _physics_process(_delta: float) -> void:
 
 func _activate(cube: AetherCube) -> void:
 	active = true
+	Sfx.play_at("chime", global_position + Vector3(0, 1.2, 0), 0.0)
 	cube.lock_on(global_position + Vector3(0, 1.25, 0))
 	_ring_mat.albedo_color = active_color * 2.0
 	_beam.visible = true

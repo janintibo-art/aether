@@ -30,6 +30,7 @@ func set_player(p: Node3D) -> void:
 
 func activate() -> void:
 	active = true
+	Sfx.play_at("portal_open", global_position + Vector3(0, 1.5, 0), 2.0)
 	_disc_mat.albedo_color = Color(0.3, 0.95, 1.0, 0.7)
 	var tw := create_tween().set_loops()
 	tw.tween_property(_inner, "scale", Vector3(1.0, 1.0, 1.0) * 0.92, 1.2)
@@ -42,4 +43,5 @@ func _physics_process(_delta: float) -> void:
 	var local := to_local(_player.global_position)
 	if absf(local.x) < RADIUS * 0.8 and absf(local.z) < 0.7 and local.y > -0.5 and local.y < 2.5:
 		_triggered = true
+		Sfx.play("portal_enter", 0.0)
 		entered.emit()

@@ -38,6 +38,7 @@ func _ready() -> void:
 			world.name = "JardinsCelestes"
 	add_child(world)
 	world.build(player)
+	Sfx.music(Game.world_index)
 	world.finished.connect(_on_world_finished)
 
 	player.respawn(world.get_spawn())

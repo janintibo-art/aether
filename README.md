@@ -45,6 +45,11 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Arène de trois gardiens (bouclier pour renvoyer les tirs, lame), puis la porte du Cœur s'ouvre.
 - La vérité sur le joueur et la Grande Fracture, puis trois fins au choix : Restaurer, Créer, Libérer.
 
+## Son
+
+- Tous les sons sont créés par synthèse par `tools/gen_audio.py` (aucun fichier externe, aucune licence) : bruitages des pouvoirs, ennemis, portails, et une musique en boucle par monde.
+- Les sons sont placés en 3D dans le casque ; ralentir le temps ralentit aussi le son.
+
 ## Commandes
 
 **Quest 3 — main gauche** : stick = marcher, gâchette = télékinésie, poignée = bouclier,

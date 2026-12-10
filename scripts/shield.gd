@@ -18,6 +18,8 @@ func _ready() -> void:
 
 
 func set_active(value: bool) -> void:
+	if value != active and is_inside_tree():
+		Sfx.play_at("shield_on" if value else "shield_off", global_position, -8.0)
 	active = value
 	_disc.visible = value
 	_rim.visible = value

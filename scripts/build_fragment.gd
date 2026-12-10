@@ -70,6 +70,8 @@ func _snap(slot: Node3D) -> void:
 	placed = true
 	_held = false
 	slot.call("fill")
+	Sfx.stop_loop(self, "tk_hold")
+	Sfx.play_at("snap", slot.global_position, 0.0)
 	freeze = true
 	gravity_scale = 0.0
 	collision_layer = Build.LAYER_WORLD

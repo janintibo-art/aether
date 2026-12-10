@@ -107,6 +107,7 @@ func _take_damage(amount: int) -> void:
 
 func _die() -> void:
 	_dead = true
+	Sfx.play_at("explosion", global_position + Vector3(0, 1.2, 0), 1.0, 0.85)
 	collision_layer = 0
 	destroyed.emit()
 	var flash := Build.mesh(get_parent(), Build.sphere_mesh(0.6, 12, 6), Palette.ghost(color, 0.6), _head.global_position)

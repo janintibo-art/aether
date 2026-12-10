@@ -118,6 +118,7 @@ func _process(delta: float) -> void:
 	if _time_left <= 0.0 and not _queue.is_empty():
 		var item: Array = _queue.pop_front()
 		_label.text = item[0]
+		Sfx.play("blip", -12.0)
 		_time_left = item[1]
 		_shown_for = 0.0
 		_min_show = clampf(_label.text.length() / 16.0, 2.0, item[1])

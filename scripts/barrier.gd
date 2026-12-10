@@ -30,6 +30,7 @@ func blade_hit(_speed: float) -> void:
 		return
 	_broken = true
 	collision_layer = 0
+	Sfx.play_at("barrier_cut", global_position, -2.0)
 	cut.emit()
 	var tween := create_tween()
 	tween.tween_property(_visual, "scale", Vector3(1.0, 0.01, 1.0), 0.25)

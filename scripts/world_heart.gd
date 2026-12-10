@@ -280,6 +280,7 @@ func _on_guardian_destroyed() -> void:
 		return
 	Game.say("Les gardiens sont tombés. La porte du Cœur s'ouvre.", 5.0)
 	if is_instance_valid(_gate):
+		Sfx.play_at("portal_open", _gate.global_position, 2.0)
 		_gate.queue_free()
 
 
@@ -338,6 +339,7 @@ func _activate_choices() -> void:
 
 func _choose(id: String) -> void:
 	_ended = true
+	Sfx.play("ending", 0.0)
 	for c in _choices:
 		if c["id"] != id:
 			(c["beam"] as Node3D).visible = false

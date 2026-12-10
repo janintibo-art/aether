@@ -74,6 +74,7 @@ func is_held() -> bool:
 
 func lock_on(point: Vector3) -> void:
 	placed = true
+	Sfx.stop_loop(self, "tk_hold")
 	_held = false
 	freeze = true
 	gravity_scale = 1.0

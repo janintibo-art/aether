@@ -27,6 +27,7 @@ func _ready() -> void:
 	var zone := Build.mesh(self, Build.cyl_mesh(length + 0.2, length + 0.2, 0.02, 48), Palette.ghost(Color(1.0, 0.5, 0.1), 0.1), Vector3(0, 0.03, 0))
 	zone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Build.mesh(self, Build.torus_mesh(length + 0.1, length + 0.25, 64, 4), Palette.glow(Color(1.0, 0.5, 0.1), 1.4), Vector3(0, 0.03, 0))
+	Sfx.loop_on(self, "spinner", -4.0, 3.5)
 	_rotor = Node3D.new()
 	_rotor.position = Vector3(0, ARM_HEIGHT, 0)
 	add_child(_rotor)

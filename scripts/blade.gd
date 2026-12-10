@@ -9,6 +9,8 @@ const HIT_COOLDOWN := 0.35
 
 signal haptic(strength: float, duration: float)
 
+var _swing_ready := 0.0
+
 var _area: Area3D
 var _tip: Node3D
 var _last_tip := Vector3.ZERO
@@ -49,6 +51,9 @@ func _physics_process(delta: float) -> void:
 	_last_tip = tip_pos
 
 	var now := Time.get_ticks_msec() / 1000.0
+	if tip_speed > 3.0 and now > _swing_ready:
+		_swing_ready = now + 0.3
+		Sfx.play_at("blade_swing", tip_pos, -6.0, clampf(tip_speed / 5.0, 0.85, 1.25))
 	if tip_speed < HIT_SPEED:
 		return
 	for body in _area.get_overlapping_bodies():
@@ -59,4 +64,5 @@ func _physics_process(delta: float) -> void:
 			continue
 		_cooldowns[id] = now + HIT_COOLDOWN
 		body.call("blade_hit", tip_speed)
+		Sfx.play_at("blade_hit", tip_pos, -2.0)
 		haptic.emit(0.9, 0.12)

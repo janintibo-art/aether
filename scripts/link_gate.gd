@@ -87,6 +87,10 @@ func _send(body: Node3D, forward: bool) -> void:
 	receive_cooldown()
 	var yaw_delta := linked.global_rotation.y - global_rotation.y
 	crossed.emit(body)
+	if body == player:
+		Sfx.play("warp", -2.0)
+	else:
+		Sfx.play_at("warp", linked.exit_point(forward), -4.0)
 	if body == player and player.has_method("warp"):
 		player.call("warp", linked.exit_point(forward), yaw_delta)
 	elif body is RigidBody3D:

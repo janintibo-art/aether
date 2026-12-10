@@ -58,6 +58,8 @@ func update_power(pressed: bool, delta: float) -> void:
 			var collider: Object = hit["collider"]
 			if collider is Node3D and collider.has_method("tk_hold"):
 				held = collider
+				Sfx.play_at("tk_grab", held.global_position, -3.0)
+				Sfx.loop_on(held, "tk_hold", -14.0, 2.0)
 				hold_distance = clampf(origin.distance_to(end), 1.2, RANGE)
 				_last_target = origin + dir * hold_distance
 				_target_velocity = Vector3.ZERO
@@ -80,6 +82,8 @@ func update_power(pressed: bool, delta: float) -> void:
 
 func _release() -> void:
 	if held != null and is_instance_valid(held):
+		Sfx.stop_loop(held, "tk_hold")
+		Sfx.play_at("tk_release", held.global_position, -4.0)
 		var throw := _target_velocity * 1.2
 		if throw.length() > MAX_SPEED:
 			throw = throw.normalized() * MAX_SPEED
