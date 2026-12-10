@@ -163,3 +163,127 @@ static func cloud() -> ShaderMaterial:
 
 static func planet() -> ShaderMaterial:
 	return shader_material("planet", PLANET_SHADER)
+
+const NOISE_LIB := """
+float hash3(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float vnoise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash3(i + vec3(0.0, 0.0, 0.0)), hash3(i + vec3(1.0, 0.0, 0.0)), f.x),
+			mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+			mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x),
+			mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+"""
+
+## Roche procédurale : marbrure, strates et veines lumineuses (pas de texture à charger).
+const ROCK_SHADER := """
+shader_type spatial;
+uniform vec3 color_a : source_color = vec3(0.3, 0.27, 0.4);
+uniform vec3 color_b : source_color = vec3(0.55, 0.5, 0.68);
+uniform vec3 crack_color : source_color = vec3(0.3, 1.0, 0.9);
+uniform float crack_strength = 0.0;
+uniform float scale = 0.45;
+varying vec3 wpos;
+%s
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec3 p = wpos * scale;
+	float n = vnoise(p) * 0.55 + vnoise(p * 2.1) * 0.3 + vnoise(p * 4.3) * 0.15;
+	float strata = sin(wpos.y * 1.3 + n * 7.0) * 0.5 + 0.5;
+	vec3 col = mix(color_a, color_b, smoothstep(0.32, 0.68, n));
+	col *= 0.8 + 0.2 * strata;
+	ALBEDO = col;
+	ROUGHNESS = 0.85 - n * 0.35;
+	float c = vnoise(p * 1.3 + vec3(7.1, 3.3, 1.7));
+	float crack = 1.0 - smoothstep(0.0, 0.012, abs(c - 0.5));
+	crack *= smoothstep(0.55, 0.75, vnoise(p * 0.5 + vec3(2.3, 9.1, 4.4)));
+	EMISSION = crack_color * crack * crack_strength;
+}
+"""
+
+## Cristal à facettes : coeur coloré, bords clairs (effet de gemme sans transparence).
+const CRYSTAL_SHADER := """
+shader_type spatial;
+render_mode unshaded;
+uniform vec3 core : source_color = vec3(0.5, 0.2, 1.0);
+uniform vec3 edge : source_color = vec3(0.85, 0.95, 1.0);
+uniform float energy = 1.2;
+void fragment() {
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.6);
+	float facet = abs(dot(NORMAL, normalize(vec3(0.35, 0.8, 0.45))));
+	ALBEDO = mix(core * (0.45 + 0.75 * facet), edge, f * 0.85) * energy;
+}
+"""
+
+## Façades d'immeubles : grille de fenêtres, une partie allumée au hasard.
+const WINDOWS_SHADER := """
+shader_type spatial;
+uniform vec3 wall : source_color = vec3(0.2, 0.23, 0.32);
+uniform vec3 lit_a : source_color = vec3(1.0, 0.6, 0.35);
+uniform vec3 lit_b : source_color = vec3(0.45, 0.7, 1.0);
+uniform float lit_ratio = 0.3;
+varying vec3 wpos;
+varying vec3 wnrm;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+void fragment() {
+	vec2 uv = abs(wnrm.x) > 0.5 ? wpos.zy : wpos.xy;
+	vec2 cell = uv / vec2(1.7, 2.4);
+	vec2 id = floor(cell);
+	vec2 f = fract(cell);
+	float win = step(0.16, f.x) * step(f.x, 0.84) * step(0.22, f.y) * step(f.y, 0.78);
+	float side = 1.0 - step(0.5, abs(wnrm.y));
+	win *= side;
+	float r = fract(sin(dot(id + floor(wpos.xz * 0.05), vec2(12.9898, 78.233))) * 43758.5453);
+	float lit = step(1.0 - lit_ratio, r) * win;
+	vec3 lc = mix(lit_a, lit_b, step(0.8, fract(r * 7.13)));
+	ALBEDO = wall * (1.0 - win * 0.45);
+	ROUGHNESS = mix(0.75, 0.12, win);
+	METALLIC = win * 0.6;
+	EMISSION = lc * lit * 1.8;
+}
+"""
+
+
+static func rock(key: String, a: Color, b: Color, crack: Color = Color.BLACK, crack_strength: float = 0.0, scale: float = 0.45) -> ShaderMaterial:
+	var k := "rock_" + key
+	if _cache.has(k):
+		return _cache[k]
+	var m := shader_material(k, ROCK_SHADER % NOISE_LIB)
+	m.set_shader_parameter("color_a", a)
+	m.set_shader_parameter("color_b", b)
+	m.set_shader_parameter("crack_color", crack)
+	m.set_shader_parameter("crack_strength", crack_strength)
+	m.set_shader_parameter("scale", scale)
+	return m
+
+
+static func crystal(key: String, core: Color, edge: Color = Color(0.85, 0.95, 1.0), energy: float = 1.2) -> ShaderMaterial:
+	var k := "crystal_" + key
+	if _cache.has(k):
+		return _cache[k]
+	var m := shader_material(k, CRYSTAL_SHADER)
+	m.set_shader_parameter("core", core)
+	m.set_shader_parameter("edge", edge)
+	m.set_shader_parameter("energy", energy)
+	return m
+
+
+static func windows(key: String, wall: Color, lit_ratio: float = 0.3) -> ShaderMaterial:
+	var k := "windows_" + key
+	if _cache.has(k):
+		return _cache[k]
+	var m := shader_material(k, WINDOWS_SHADER)
+	m.set_shader_parameter("wall", wall)
+	m.set_shader_parameter("lit_ratio", lit_ratio)
+	return m

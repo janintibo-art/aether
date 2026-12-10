@@ -25,6 +25,9 @@ func build(p: Node3D) -> void:
 	_build_bridge_and_portal()
 	_build_far_world()
 	_build_clouds()
+	# Pétales rouges qui tombent des arbres, poussière d'Aether autour du sanctuaire
+	Build.motes(self, Vector3(0, 5.0, 0), Vector3(12.0, 3.0, 12.0), Color(0.9, 0.18, 0.25, 0.95), 140, 0.07, Vector3(0.15, -0.22, 0.05), 14.0, false)
+	Build.motes(self, Vector3(0, 4.0, -8.0), Vector3(5.0, 4.0, 3.0), Color(0.6, 0.95, 1.0, 0.9), 70, 0.04)
 
 
 func get_spawn() -> Vector3:

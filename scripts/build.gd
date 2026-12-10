@@ -116,8 +116,10 @@ static func island(parent: Node, center: Vector3, radius: float, depth: float, n
 	solid_cylinder(root, radius, 0.5, Vector3(0, -0.25, 0), Palette.polished(Palette.WHITE), 32)
 	mesh(root, torus_mesh(radius - 0.16, radius + 0.04, 48, 4), Palette.glow(neon, 1.8), Vector3(0, 0.0, 0))
 	mesh(root, torus_mesh(radius + 0.02, radius + 0.1, 48, 4), Palette.glow(neon, 1.4), Vector3(0, -0.45, 0))
-	mesh(root, cyl_mesh(radius * 0.98, radius * 0.15, depth, 9), Palette.solid(Palette.ROCK, 0.95), Vector3(0, -0.5 - depth * 0.5, 0))
-	mesh(root, cyl_mesh(radius * 0.55, radius * 0.05, depth * 0.6, 7), Palette.solid(Palette.ROCK.darkened(0.15), 0.95), Vector3(radius * 0.35, -0.5 - depth * 0.95, radius * 0.2))
+	var cliff := Palette.rock("island", Color(0.48, 0.45, 0.5), Color(0.78, 0.75, 0.76), Palette.CYAN, 0.0, 0.25)
+	mesh(root, cyl_mesh(radius * 0.98, radius * 0.15, depth, 11), cliff, Vector3(0, -0.5 - depth * 0.5, 0))
+	mesh(root, cyl_mesh(radius * 0.55, radius * 0.05, depth * 0.6, 7), cliff, Vector3(radius * 0.35, -0.5 - depth * 0.95, radius * 0.2))
+	mesh(root, cyl_mesh(radius * 0.4, radius * 0.03, depth * 0.5, 6), cliff, Vector3(-radius * 0.4, -0.5 - depth * 0.85, -radius * 0.25))
 	mesh(root, cyl_mesh(radius * 1.02, radius * 0.98, 0.35, 32), Palette.solid(Palette.STONE, 0.9), Vector3(0, -0.6, 0))
 	return root
 
@@ -152,3 +154,68 @@ static func spire(parent: Node, pos: Vector3, width: float, height: float, neon:
 	mesh(parent, box_mesh(Vector3(width, height, width)), white, pos + Vector3(0, height * 0.5, 0))
 	mesh(parent, cyl_mesh(0.0, width * 0.71, width * 2.2, 4), white, pos + Vector3(0, height + width * 1.1, 0), Vector3(0, 45, 0))
 	mesh(parent, box_mesh(Vector3(width * 0.12, height * 0.85, width * 1.02)), Palette.glow(neon, 1.6), pos + Vector3(0, height * 0.5, 0))
+
+
+## Poussières ou pétales qui flottent (particules CPU, légères).
+static func motes(parent: Node, center: Vector3, extents: Vector3, color: Color, amount: int, size: float, gravity: Vector3 = Vector3.ZERO, lifetime: float = 9.0, additive: bool = true) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.position = center
+	p.amount = amount
+	p.lifetime = lifetime
+	p.preprocess = lifetime
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = extents
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = 0.02
+	p.initial_velocity_max = 0.25
+	p.gravity = gravity
+	p.angular_velocity_min = -90.0
+	p.angular_velocity_max = 90.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.2
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if additive else BaseMaterial3D.BLEND_MODE_MIX
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.albedo_color = color
+	m.disable_fog = true
+	q.material = m
+	p.mesh = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(p)
+	return p
+
+
+## Rochers irréguliers (une seule instance multiple pour tout le lot).
+static func boulders(parent: Node, transforms: Array[Transform3D], mat: Material) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = sphere_mesh(1.0, 7, 4)
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	parent.add_child(mmi)
+	return mmi
+
+
+## Amas de cristaux : plusieurs aiguilles qui partent d'un même point, le long de la normale.
+static func crystal_cluster_transforms(rng: RandomNumberGenerator, pos: Vector3, normal: Vector3, size: float, out: Array[Transform3D]) -> void:
+	var ref := Vector3.FORWARD if absf(normal.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+	var x := ref.cross(normal).normalized()
+	var z := x.cross(normal).normalized()
+	var base := Basis(x, normal, z)
+	var n := rng.randi_range(3, 6)
+	for i in range(n):
+		var axis := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) + Vector3(0.01, 0, 0.01)
+		var tilt := Basis(axis.normalized(), rng.randf_range(0.0, 0.7) if i > 0 else 0.1)
+		var s := size * (1.0 if i == 0 else rng.randf_range(0.35, 0.75))
+		var b := base * tilt * Basis.from_scale(Vector3(s * 0.45, s * rng.randf_range(1.2, 2.2), s * 0.45))
+		var offset := base * Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3)) * size
+		out.append(Transform3D(b, pos + offset + (b * Vector3(0, 0.8, 0))))

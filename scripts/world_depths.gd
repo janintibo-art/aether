@@ -91,8 +91,8 @@ func _build_environment() -> void:
 
 # ---------------------------------------------------------------- Caverne
 
-func _rock() -> StandardMaterial3D:
-	return Palette.polished(ROCK, 0.45, 0.2)
+func _rock() -> Material:
+	return Palette.rock("cave", Color(0.2, 0.16, 0.34), Color(0.46, 0.4, 0.66), TURQUOISE, 0.9, 0.38)
 
 
 func _build_cave() -> void:
@@ -218,66 +218,99 @@ func _open_cage(walls: Array[AetherBarrier]) -> void:
 			w.blade_hit(10.0)
 
 
-# ---------------------------------------------------------------- Cristaux décoratifs
+# ---------------------------------------------------------------- Cristaux, rochers, brume
 
 func _build_crystals() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2600
-	var count := 90
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Build.octahedron(0.25, 1.0)
-	mm.instance_count = count
-	var mm2 := MultiMesh.new()
-	mm2.transform_format = MultiMesh.TRANSFORM_3D
-	mm2.mesh = mm.mesh
-	mm2.instance_count = count
-	for i in range(count):
-		# Grappes posées sur les murs, le sol et le plafond
+	var violet: Array[Transform3D] = []
+	var turq: Array[Transform3D] = []
+	# Amas sur les murs, le plafond et les bords des sols (hors chemins de jeu)
+	for i in range(44):
 		var surface := i % 4
+		var z := rng.randf_range(Z_BACK + 1.0, Z_FRONT - 1.0)
 		var pos := Vector3.ZERO
 		var normal := Vector3.UP
-		var z := rng.randf_range(Z_BACK + 1.0, Z_FRONT - 1.0)
 		match surface:
 			0:
-				pos = Vector3(-HALF_W, rng.randf_range(-30.0, TOP - 1.0), z)
+				var y := rng.randf_range(-30.0, TOP - 1.0)
+				if absf(y - 0.5) < 3.5:
+					y += 6.0
+				pos = Vector3(-HALF_W, y, z)
 				normal = Vector3.RIGHT
 			1:
 				pos = Vector3(HALF_W, rng.randf_range(-30.0, TOP - 1.0), z)
 				normal = Vector3.LEFT
 			2:
-				pos = Vector3(rng.randf_range(-7.5, 7.5), TOP, z)
+				pos = Vector3(rng.randf_range(-7.0, 7.0), TOP, z)
 				normal = Vector3.DOWN
 			_:
-				if z > CHASM_FAR and z < CHASM_NEAR:
-					z += 22.0 if z > -10.0 else -12.0
-				pos = Vector3(rng.randf_range(-7.5, 7.5), 0.0, clampf(z, Z_BACK + 1.0, Z_FRONT - 1.0))
+				if z < CHASM_NEAR and z > CHASM_FAR:
+					z = CHASM_NEAR + 3.0 + rng.randf() * 8.0 if rng.randf() < 0.5 else CHASM_FAR - 2.0 - rng.randf() * 4.0
+				pos = Vector3(rng.randf_range(5.0, 7.3) * (1.0 if rng.randf() < 0.6 else -1.0), 0.0, z)
+				if pos.x < 0.0 and z < 4.0:
+					pos.x = -pos.x
 				normal = Vector3.UP
-		# Évite le chemin mural et les zones de jeu au sol
-		if surface == 0 and absf(pos.y) < 2.5:
-			pos.y += 4.0 * signf(pos.y + 0.01)
-		if surface == 3 and absf(pos.x) < 4.0:
-			pos.x = 6.5 * signf(pos.x + 0.01)
-		var tilt := Basis(normal.cross(Vector3.FORWARD).normalized() if absf(normal.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT, rng.randf_range(-0.5, 0.5))
-		var align := _basis_from_up(normal)
-		var s := rng.randf_range(0.6, 2.2)
-		var t := Transform3D(tilt * align * Basis.from_scale(Vector3(s, s * rng.randf_range(0.8, 1.6), s)), pos + normal * 0.4 * s)
-		if i % 2 == 0:
-			mm.set_instance_transform(i, t)
-			mm2.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -500, 0)))
-		else:
-			mm2.set_instance_transform(i, t)
-			mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0, -500, 0)))
-	var a := MultiMeshInstance3D.new()
-	a.multimesh = mm
-	a.material_override = Palette.glow(VIOLET, 1.05)
-	a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(a)
-	var b := MultiMeshInstance3D.new()
-	b.multimesh = mm2
-	b.material_override = Palette.glow(TURQUOISE, 0.95)
-	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(b)
+		var target := violet if i % 3 != 0 else turq
+		Build.crystal_cluster_transforms(rng, pos, normal, rng.randf_range(0.7, 1.8), target)
+	# Grands cristaux qui montent du gouffre
+	for k in range(6):
+		var pos := Vector3(rng.randf_range(-6.0, 6.0), -32.0 + rng.randf() * 6.0, rng.randf_range(CHASM_FAR + 2.0, CHASM_NEAR - 2.0))
+		Build.crystal_cluster_transforms(rng, pos, Vector3.UP, rng.randf_range(3.0, 5.0), violet if k % 2 == 0 else turq)
+	_multimesh(violet, Palette.crystal("violet", Color(0.55, 0.25, 1.0), Color(0.9, 0.8, 1.0), 1.1))
+	_multimesh(turq, Palette.crystal("turquoise", Color(0.1, 0.75, 0.7), Color(0.8, 1.0, 0.98), 1.1))
+
+	# Rochers irréguliers le long des murs et au plafond
+	var rocks: Array[Transform3D] = []
+	for i in range(70):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var z := rng.randf_range(Z_BACK + 1.0, Z_FRONT - 1.0)
+		var pos: Vector3
+		var r := rng.randf_range(0.6, 1.8)
+		match i % 3:
+			0:
+				pos = Vector3(rng.randf_range(-7.5, 7.5), TOP - 0.2, z)
+			1:
+				pos = Vector3(side * (HALF_W - 0.2), rng.randf_range(-35.0, -4.0), z)
+			_:
+				if (z < CHASM_NEAR and z > CHASM_FAR) or (side < 0.0 and z < 5.0 and z > -27.0):
+					side = 1.0
+				pos = Vector3(side * rng.randf_range(6.3, 7.6), 0.0, z)
+				if z < CHASM_NEAR and z > CHASM_FAR:
+					pos.y = rng.randf_range(-35.0, -4.0)
+					pos.x = side * (HALF_W - 0.2)
+		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)) * Basis.from_scale(Vector3(r * 1.3, r * 0.8, r))
+		rocks.append(Transform3D(b, pos))
+	Build.boulders(self, rocks, _rock())
+
+	# Brume en couches dans le gouffre
+	for y in [-8.0, -18.0, -30.0]:
+		var q := Build.mesh(self, Build.box_mesh(Vector3(HALF_W * 2.0, 0.02, -CHASM_FAR)), Palette.ghost(Color(0.55, 0.4, 0.95), 0.16), Vector3(0, y, (CHASM_NEAR + CHASM_FAR) * 0.5))
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Puits de lumière tombant de failles au plafond
+	for spot in [Vector3(-2.0, 0, 6.0), Vector3(3.5, 0, -10.0), Vector3(-1.0, 0, -27.0)]:
+		var cone := Build.mesh(self, Build.cyl_mesh(0.5, 2.6, TOP, 12), Palette.ghost(Color(0.7, 0.85, 1.0), 0.07), Vector3(spot.x, TOP * 0.5, spot.z))
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Build.mesh(self, Build.cyl_mesh(0.55, 0.55, 0.05, 12), Palette.glow(Color(0.8, 0.9, 1.0), 1.5), Vector3(spot.x, TOP - 0.02, spot.z))
+
+	# Poussières lumineuses
+	Build.motes(self, Vector3(0, 5.0, -12.0), Vector3(7.5, 7.0, 22.0), Color(0.7, 0.55, 1.0, 0.9), 160, 0.05)
+	Build.motes(self, Vector3(0, -14.0, -10.0), Vector3(7.5, 12.0, 9.0), Color(0.4, 1.0, 0.9, 0.9), 90, 0.08, Vector3(0, 0.15, 0))
+
+
+func _multimesh(transforms: Array[Transform3D], mat: Material) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Build.octahedron(0.25, 1.0)
+	mm.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 
 func _basis_from_up(up: Vector3) -> Basis:

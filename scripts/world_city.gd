@@ -105,13 +105,7 @@ func _roof(center: Vector3, size: Vector2, height: float) -> Node3D:
 	root.position = center
 	add_child(root)
 	Build.solid_box(root, Vector3(size.x, 0.4, size.y), Vector3(0, -0.2, 0), Palette.polished(CONCRETE, 0.25, 0.25))
-	Build.mesh(root, Build.box_mesh(Vector3(size.x - 0.6, height, size.y - 0.6)), Palette.solid(STEEL.darkened(0.35), 0.7, 0.3), Vector3(0, -0.4 - height * 0.5, 0))
-	# Bandeaux de fenêtres orange
-	var win := Palette.glow(Palette.PEACH, 1.4)
-	var k := 3.0
-	while k < height:
-		Build.mesh(root, Build.box_mesh(Vector3(size.x - 0.5, 0.18, size.y - 0.5)), win, Vector3(0, -0.4 - k, 0))
-		k += 3.5
+	Build.mesh(root, Build.box_mesh(Vector3(size.x - 0.6, height, size.y - 0.6)), Palette.windows("roof", Color(0.32, 0.35, 0.44), 0.35), Vector3(0, -0.4 - height * 0.5, 0))
 	# Rebord et liserés
 	for side in [-1.0, 1.0]:
 		Build.solid_box(root, Vector3(size.x, 0.5, 0.3), Vector3(0, 0.25, side * (size.y * 0.5 - 0.15)), Palette.solid(STEEL, 0.5, 0.3))
@@ -221,11 +215,6 @@ func _build_city_below() -> void:
 	towers.transform_format = MultiMesh.TRANSFORM_3D
 	towers.mesh = Build.box_mesh(Vector3.ONE)
 	towers.instance_count = count
-	var windows := MultiMesh.new()
-	windows.transform_format = MultiMesh.TRANSFORM_3D
-	windows.mesh = Build.box_mesh(Vector3.ONE)
-	windows.instance_count = count * 3
-	var w := 0
 	for i in range(count):
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(24.0, 230.0)
@@ -240,21 +229,13 @@ func _build_city_below() -> void:
 		var yaw := rng.randf_range(-0.2, 0.2)
 		var basis := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(width, h, depth))
 		towers.set_instance_transform(i, Transform3D(basis, pos + Vector3(0, bottom + h * 0.5, 0)))
-		for j in range(3):
-			var wy := top - 3.0 - float(j) * rng.randf_range(4.0, 9.0)
-			var wb := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(width + 0.1, 0.35, depth + 0.1))
-			windows.set_instance_transform(w, Transform3D(wb, pos + Vector3(0, wy, 0)))
-			w += 1
 	var tmi := MultiMeshInstance3D.new()
 	tmi.multimesh = towers
-	tmi.material_override = Palette.solid(Color(0.19, 0.22, 0.32), 0.55, 0.35)
+	tmi.material_override = Palette.windows("city", Color(0.19, 0.22, 0.32), 0.28)
 	tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tmi)
-	var wmi := MultiMeshInstance3D.new()
-	wmi.multimesh = windows
-	wmi.material_override = Palette.glow(Palette.PEACH, 1.5)
-	wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(wmi)
+	# Poussière orange en suspension
+	Build.motes(self, Vector3(20, 4.0, -3.0), Vector3(30.0, 6.0, 15.0), Color(1.0, 0.6, 0.35, 0.8), 140, 0.04, Vector3(0.1, 0.0, 0.0))
 
 	# Silhouette d'une machine géante éteinte, au loin
 	var hulk := Node3D.new()
