@@ -42,6 +42,8 @@ func _ready() -> void:
 			world.name = "JardinsCelestes"
 	add_child(world)
 	world.build(player)
+	Quality.apply(self, get_viewport())
+	Game.settings_changed.connect(func() -> void: Quality.apply(self, get_viewport()))
 	Sfx.music(Game.world_index)
 	if world is WorldMenu:
 		(world as WorldMenu).panel.request.connect(_on_menu_request)
@@ -61,7 +63,7 @@ func _ready() -> void:
 			Game.say("Bouton Menu (main gauche) : afficher les commandes.", 4.0)
 		else:
 			Game.say("Clique pour capturer la souris. Clic droit maintenu sur un cristal : télékinésie. Pose les 3 cristaux sur les socles.", 8.0)
-			Game.say("Touche H : afficher les commandes. F5 : passer au monde suivant (test).", 5.0)
+			Game.say("Touche H : afficher les commandes. F3 : compteur d'images/s. F5 : monde suivant (test).", 5.0)
 
 
 func _init_xr() -> bool:
@@ -83,6 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key := (event as InputEventKey).physical_keycode
 		if key == KEY_F5:
 			_go_to_world(Game.world_index % LAST_WORLD + 1)
+		elif key == KEY_F3:
+			Game.toggle_setting("fps")
 		elif key == KEY_ESCAPE or key == KEY_TAB:
 			_toggle_pause()
 

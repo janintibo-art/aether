@@ -29,6 +29,10 @@ var smooth_turn := false
 var vignette := true
 var seated := false
 
+## Fluidité : qualité 0 basse, 1 moyenne, 2 haute (-1 = choix automatique selon la plateforme)
+var quality := -1
+var show_fps := false
+
 var _slow_active := false
 var _slow_ready_at := 0.0
 
@@ -37,6 +41,8 @@ const SAVE_PATH := "user://aether_save.cfg"
 
 func _ready() -> void:
 	load_save()
+	if quality < 0:
+		quality = Quality.default_level()
 
 
 func load_save() -> void:
@@ -50,6 +56,8 @@ func load_save() -> void:
 	seated = bool(cfg.get_value("confort", "seated", seated))
 	music_volume = clampi(int(cfg.get_value("son", "music", music_volume)), 0, 10)
 	sfx_volume = clampi(int(cfg.get_value("son", "sfx", sfx_volume)), 0, 10)
+	quality = clampi(int(cfg.get_value("graphismes", "quality", quality)), -1, 2)
+	show_fps = bool(cfg.get_value("graphismes", "show_fps", show_fps))
 
 
 func save() -> void:
@@ -61,6 +69,8 @@ func save() -> void:
 	cfg.set_value("confort", "seated", seated)
 	cfg.set_value("son", "music", music_volume)
 	cfg.set_value("son", "sfx", sfx_volume)
+	cfg.set_value("graphismes", "quality", quality)
+	cfg.set_value("graphismes", "show_fps", show_fps)
 	cfg.save(SAVE_PATH)
 
 
@@ -137,6 +147,11 @@ func toggle_setting(setting: String) -> void:
 		"seated":
 			seated = not seated
 			say("Mode " + ("assis" if seated else "debout"), 2.5)
+		"quality":
+			quality = (quality + 1) % 3
+			say("Qualité graphique : " + Quality.NAMES[quality], 2.5)
+		"fps":
+			show_fps = not show_fps
 	save()
 	settings_changed.emit()
 

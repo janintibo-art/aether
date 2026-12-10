@@ -5,6 +5,9 @@ extends Node3D
 
 var _label: Label3D
 var _status: Label3D
+var _fps: Label3D
+var _fps_timer := 0.0
+var _worst_ms := 0.0
 var _queue: Array = []
 var _time_left := 0.0
 var _shown_for := 0.0
@@ -58,6 +61,19 @@ func _ready() -> void:
 	_status.render_priority = 10
 	_status.outline_render_priority = 9
 	add_child(_status)
+
+	# Compteur d'images/s (Options, ou F3 sur PC)
+	_fps = Label3D.new()
+	_fps.position = Vector3(-0.5, 0.3, -1.3)
+	_fps.pixel_size = 0.0011
+	_fps.font_size = 30
+	_fps.outline_size = 10
+	_fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_fps.no_depth_test = true
+	_fps.render_priority = 10
+	_fps.outline_render_priority = 9
+	_fps.visible = false
+	add_child(_fps)
 
 	var shader := Shader.new()
 	shader.code = VIGNETTE_SHADER
@@ -129,6 +145,7 @@ func _process(delta: float) -> void:
 		_shown_for = 0.0
 		_min_show = clampf(_label.text.length() / 16.0, 2.0, item[1])
 
+	_update_fps(real_delta)
 	_flash = maxf(_flash - real_delta * 1.5, 0.0)
 	var current: float = _vignette_mat.get_shader_parameter("comfort")
 	var target := _comfort if Game.vignette else 0.0
@@ -150,3 +167,27 @@ func _on_hit() -> void:
 
 func _on_health(value: int, max_value: int) -> void:
 	_status.text = "Intégrité %d / %d" % [value, max_value]
+
+
+func _update_fps(real_delta: float) -> void:
+	_fps.visible = Game.show_fps
+	if not Game.show_fps:
+		return
+	_worst_ms = maxf(_worst_ms, real_delta * 1000.0)
+	_fps_timer -= real_delta
+	if _fps_timer > 0.0:
+		return
+	_fps_timer = 0.5
+	var target := 60.0
+	var xr := XRServer.find_interface("OpenXR") as OpenXRInterface
+	if Game.xr_active and xr != null and xr.display_refresh_rate > 1.0:
+		target = xr.display_refresh_rate
+	var fps := Engine.get_frames_per_second()
+	_fps.text = "%d i/s  (cible %d)\npire image : %.1f ms\nqualité : %s" % [fps, int(target), _worst_ms, Quality.NAMES[clampi(Game.quality, 0, 2)]]
+	if fps >= target * 0.95:
+		_fps.modulate = Color(0.5, 1.0, 0.6)
+	elif fps >= target * 0.8:
+		_fps.modulate = Color(1.0, 0.85, 0.4)
+	else:
+		_fps.modulate = Color(1.0, 0.45, 0.4)
+	_worst_ms = 0.0

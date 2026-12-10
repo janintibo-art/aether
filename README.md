@@ -56,6 +56,15 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Pause en jeu : bouton Menu (main gauche) en VR, Échap ou Tab sur PC. En VR on vise avec la main droite et on valide à la gâchette.
 - La progression, les options de confort et les volumes (musique, bruitages) sont sauvegardés.
 
+## Fluidité
+
+- Options > Qualité graphique : basse, moyenne, haute (sauvegardée). Par défaut : haute sur PC, moyenne sur Quest.
+  - Basse : résolution 3D réduite (75 % PC, 80 % Quest), sans anticrénelage, sans lueur ni ombres, 40 % des particules.
+  - Moyenne : pleine résolution, MSAA 2x ; sur PC lueur et ombres courtes (30 m), 75 % des particules.
+  - Haute : MSAA 4x ; sur PC lueur et ombres longues (60 m). Sur Quest, lueur et ombres restent coupées.
+- Options > Compteur d'images/s (ou F3 sur PC) : images/s, cible (fréquence du casque ou 60), pire image en ms, qualité.
+  Vert = fluide, jaune = un peu juste, rouge = trop lent.
+
 ## Installateur Windows
 
 - La CI produit aussi `AETHER_Setup.exe` (artefact « AETHER-Windows-installateur ») : écran de démarrage avec le logo,

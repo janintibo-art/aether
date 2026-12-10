@@ -537,7 +537,7 @@ func show_help() -> void:
 		Game.say("Main gauche : stick = marcher · gâchette = télékinésie · poignée = bouclier · X = assis/debout · Y = rotation crans/fluide · clic stick = téléportation seule", 9.0)
 		Game.say("Main droite : lame · stick gauche-droite = tourner · stick vers l'avant = téléportation · B = ralentir le temps · clic stick = vignettage", 9.0)
 	else:
-		Game.say("ZQSD/WASD : marcher · Souris : regarder · Clic gauche : lame · Clic droit maintenu : télékinésie · E : bouclier · A/Q : ralentir le temps · Espace : saut · Échap : libérer la souris", 10.0)
+		Game.say("ZQSD/WASD : marcher · Souris : regarder · Clic gauche : lame · Clic droit maintenu : télékinésie · E : bouclier · A/Q : ralentir le temps · Espace : saut · Échap ou Tab : pause · F3 : images/s", 10.0)
 
 
 # ---------------------------------------------------------------- Pointeur de menu

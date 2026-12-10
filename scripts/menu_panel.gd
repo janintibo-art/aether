@@ -10,7 +10,7 @@ signal request(action: String)
 const LAYER_UI := 16
 const WIDTH := 1.1
 const ROW := 0.15
-const GAP := 0.035
+const GAP := 0.02
 const ACCENT := Color(0.25, 0.9, 1.0)
 
 var in_game := false
@@ -83,6 +83,8 @@ func show_page(page: String) -> void:
 			items.append(["opt_turn", "Rotation : " + ("fluide" if Game.smooth_turn else "par crans"), true])
 			items.append(["opt_vignette", "Vignettage en mouvement : " + ("oui" if Game.vignette else "non"), true])
 			items.append(["opt_seated", "Position : " + ("assis" if Game.seated else "debout"), true])
+			items.append(["opt_quality", "Qualité graphique : " + Quality.NAMES[clampi(Game.quality, 0, 2)], true])
+			items.append(["opt_fps", "Compteur d'images/s : " + ("affiché" if Game.show_fps else "masqué"), true])
 			items.append(["step_music", "Musique : %d / 10" % Game.music_volume, true])
 			items.append(["step_sfx", "Bruitages : %d / 10" % Game.sfx_volume, true])
 			items.append(["back", "Retour", true])
@@ -198,6 +200,10 @@ func click(body: Object) -> void:
 			Game.toggle_setting("vignette")
 		"opt_seated":
 			Game.toggle_setting("seated")
+		"opt_quality":
+			Game.toggle_setting("quality")
+		"opt_fps":
+			Game.toggle_setting("fps")
 		"step_music_minus":
 			Game.change_volume("music", -1)
 		"step_music_plus":
