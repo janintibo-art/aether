@@ -351,3 +351,62 @@ static func planet_tinted(key: String, ocean: Color, cloud: Color, rim: Color) -
 	m.set_shader_parameter("cloud", cloud)
 	m.set_shader_parameter("rim_color", rim)
 	return m
+
+
+## Sol de station : noir brillant, grille d'énergie et impulsions qui circulent.
+const TECH_FLOOR_SHADER := """
+shader_type spatial;
+uniform vec3 base : source_color = vec3(0.02, 0.025, 0.04);
+uniform vec3 line : source_color = vec3(0.25, 0.6, 1.0);
+uniform float cell = 2.0;
+varying vec3 wpos;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	vec2 g = abs(fract(wpos.xz / cell + 0.5) - 0.5) * cell;
+	float l = 1.0 - smoothstep(0.015, 0.04, min(g.x, g.y));
+	float pulse = smoothstep(0.92, 1.0, fract(wpos.z * 0.05 + TIME * 0.25));
+	ALBEDO = base;
+	ROUGHNESS = 0.12;
+	METALLIC = 0.6;
+	EMISSION = line * l * (0.7 + pulse * 2.5);
+}
+"""
+
+## Cœur de l'Aether : sphère d'énergie animée (bandes, bord lumineux).
+const HEART_SHADER := """
+shader_type spatial;
+render_mode unshaded;
+uniform vec3 core : source_color = vec3(0.15, 0.45, 1.0);
+uniform vec3 edge : source_color = vec3(0.85, 0.95, 1.0);
+uniform float energy = 1.6;
+varying vec3 lpos;
+%s
+void vertex() {
+	lpos = VERTEX;
+}
+void fragment() {
+	vec3 n = normalize(lpos);
+	float flow = vnoise(n * 3.0 + vec3(0.0, TIME * 0.4, 0.0)) * 0.6 + vnoise(n * 7.0 - vec3(TIME * 0.3)) * 0.4;
+	float bands = smoothstep(0.45, 0.5, abs(fract(flow * 4.0) - 0.5));
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	vec3 col = mix(core * 0.6, edge, bands * 0.5 + rim);
+	ALBEDO = col * energy;
+}
+"""
+
+
+static func tech_floor(key: String, base: Color, line: Color, cell: float = 2.0) -> ShaderMaterial:
+	var k := "tech_" + key
+	if _cache.has(k):
+		return _cache[k]
+	var m := shader_material(k, TECH_FLOOR_SHADER)
+	m.set_shader_parameter("base", base)
+	m.set_shader_parameter("line", line)
+	m.set_shader_parameter("cell", cell)
+	return m
+
+
+static func heart() -> ShaderMaterial:
+	return shader_material("heart", HEART_SHADER % NOISE_LIB)

@@ -3,7 +3,7 @@ extends Node3D
 ## Point d'entrée d'AETHER. Démarre OpenXR si un casque est présent, sinon le mode PC.
 ## Charge le monde courant (Game.world_index).
 
-const LAST_WORLD := 4
+const LAST_WORLD := 5
 
 var player: AetherPlayer
 var world: AetherWorld
@@ -30,6 +30,9 @@ func _ready() -> void:
 		4:
 			world = WorldDesert.new()
 			world.name = "DesertInverse"
+		5:
+			world = WorldHeart.new()
+			world.name = "CoeurAether"
 		_:
 			world = WorldGarden.new()
 			world.name = "JardinsCelestes"
@@ -89,9 +92,9 @@ func _on_world_finished() -> void:
 		Game.say("Le portail t'emporte vers le monde suivant…", 4.0)
 		get_tree().create_timer(4.0, true, false, true).timeout.connect(_go_to_world.bind(Game.world_index + 1))
 	else:
-		Game.say("Le portail t'emporte vers le Cœur de l'Aether…", 5.0)
-		Game.say("Fin du prototype — mondes 1 à 4. Merci d'avoir joué !", 7.0)
-		get_tree().create_timer(13.0, true, false, true).timeout.connect(_go_to_world.bind(1))
+		Game.say("AETHER — Les Mondes suspendus. Merci d'avoir joué !", 7.0)
+		Game.say("Le voyage recommence aux Jardins célestes…", 4.0)
+		get_tree().create_timer(12.0, true, false, true).timeout.connect(_go_to_world.bind(1))
 
 
 func _go_to_world(index: int) -> void:

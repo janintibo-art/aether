@@ -1,6 +1,6 @@
 # AETHER — Les Mondes suspendus
 
-Prototype VR des mondes 1 à 4, **Les Jardins célestes**, **La Cité silencieuse**, **Les Profondeurs de cristal** et **Le Désert inversé**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
+Jeu VR complet en 5 mondes, **Les Jardins célestes**, **La Cité silencieuse**, **Les Profondeurs de cristal**, **Le Désert inversé** et **Le Cœur de l'Aether**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
 
 Moteur : Godot 4.7.2 (gratuit, open source), rendu Compatibility, OpenXR + plugin OpenXR Vendors (Meta).
 Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
@@ -37,6 +37,13 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Une rampe mène à une plaque qui retourne la gravité : la route passe au plafond, au-dessus du vide.
 - Deux moulinets de sable trop rapides : ralentir le temps pour passer. Un voile de sable à trancher.
 - Retour sur la mesa : 2 cœurs d'ambre (obélisque, cage), sentinelle, drones, portail.
+
+## Monde 5 — Le Cœur de l'Aether
+
+- Station entre les dimensions : noir profond, blanc et bleu électrique, anneaux géants, Cœur d'énergie animé.
+- Construction : attirer par télékinésie des fragments flottants et les emboîter dans les silhouettes bleues pour reconstruire le passage.
+- Arène de trois gardiens (bouclier pour renvoyer les tirs, lame), puis la porte du Cœur s'ouvre.
+- La vérité sur le joueur et la Grande Fracture, puis trois fins au choix : Restaurer, Créer, Libérer.
 
 ## Commandes
 
