@@ -17,7 +17,11 @@ const SLOW_COOLDOWN := 6.0
 
 var health := MAX_HEALTH
 var xr_active := false
-var world_index := 1
+var world_index := 0
+## Progression sauvegardée : dernier monde atteint (1 à 5).
+var max_world := 1
+var music_volume := 7
+var sfx_volume := 8
 
 ## Confort VR
 var continuous_move := true
@@ -27,6 +31,52 @@ var seated := false
 
 var _slow_active := false
 var _slow_ready_at := 0.0
+
+const SAVE_PATH := "user://aether_save.cfg"
+
+
+func _ready() -> void:
+	load_save()
+
+
+func load_save() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	max_world = clampi(int(cfg.get_value("progression", "max_world", 1)), 1, 5)
+	continuous_move = bool(cfg.get_value("confort", "continuous_move", continuous_move))
+	smooth_turn = bool(cfg.get_value("confort", "smooth_turn", smooth_turn))
+	vignette = bool(cfg.get_value("confort", "vignette", vignette))
+	seated = bool(cfg.get_value("confort", "seated", seated))
+	music_volume = clampi(int(cfg.get_value("son", "music", music_volume)), 0, 10)
+	sfx_volume = clampi(int(cfg.get_value("son", "sfx", sfx_volume)), 0, 10)
+
+
+func save() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("progression", "max_world", max_world)
+	cfg.set_value("confort", "continuous_move", continuous_move)
+	cfg.set_value("confort", "smooth_turn", smooth_turn)
+	cfg.set_value("confort", "vignette", vignette)
+	cfg.set_value("confort", "seated", seated)
+	cfg.set_value("son", "music", music_volume)
+	cfg.set_value("son", "sfx", sfx_volume)
+	cfg.save(SAVE_PATH)
+
+
+func unlock(index: int) -> void:
+	if index > max_world:
+		max_world = mini(index, 5)
+		save()
+
+
+func change_volume(which: String, step: int) -> void:
+	if which == "music":
+		music_volume = clampi(music_volume + step, 0, 10)
+	else:
+		sfx_volume = clampi(sfx_volume + step, 0, 10)
+	save()
+	settings_changed.emit()
 
 
 func say(text: String, duration: float = 5.0) -> void:
@@ -87,6 +137,7 @@ func toggle_setting(setting: String) -> void:
 		"seated":
 			seated = not seated
 			say("Mode " + ("assis" if seated else "debout"), 2.5)
+	save()
 	settings_changed.emit()
 
 

@@ -86,6 +86,12 @@ var _blackout := 0.0
 
 
 ## Fondu au noir rapide (bascule de gravité) : noir en fade_in s, retour en fade_out s.
+## Quand un menu est ouvert, les messages passent au-dessus du panneau.
+func set_menu(on: bool, high: bool = false) -> void:
+	_label.position.y = (0.85 if high else 0.5) if on else -0.12
+	_status.visible = not on
+
+
 func blackout(fade_in: float, fade_out: float) -> void:
 	var tw := create_tween()
 	tw.set_ignore_time_scale(true)

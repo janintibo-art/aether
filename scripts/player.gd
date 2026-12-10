@@ -46,6 +46,13 @@ var _rig_rest := Transform3D.IDENTITY
 ## Direction « haut » du joueur : elle change avec les plaques de gravité.
 var up_dir := Vector3.UP
 var _gravity_busy := false
+## Menus : pointeur (rayon main droite en VR, souris sur PC).
+signal menu_pressed
+var menu_mode := false
+var _laser: MeshInstance3D
+var _laser_dot: MeshInstance3D
+var _pc_click := false
+var _trigger_was := false
 
 
 func setup(use_xr: bool) -> void:
@@ -122,6 +129,10 @@ func setup(use_xr: bool) -> void:
 		desktop_camera.add_child(hud)
 
 	_build_teleport_visuals()
+	_build_laser()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for n in [telekinesis, shield, blade]:
+		n.process_mode = Node.PROCESS_MODE_PAUSABLE
 	Game.settings_changed.connect(_apply_settings)
 	Game.player_hit.connect(_on_player_hit)
 	_apply_settings()
@@ -214,6 +225,17 @@ func _make_hand(left: bool) -> Node3D:
 # ---------------------------------------------------------------- Boucle
 
 func _physics_process(delta: float) -> void:
+	var paused := get_tree().paused
+	hud.set_menu(menu_mode or paused, menu_mode and not paused)
+	if menu_mode or paused:
+		_menu_pointer()
+	else:
+		_laser.visible = false
+		_laser_dot.visible = false
+	if paused:
+		if xr_mode and _just(left_ctrl, "menu_button"):
+			menu_pressed.emit()
+		return
 	var real_delta := delta / maxf(Engine.time_scale, 0.01)
 	if xr_mode:
 		_follow_head()
@@ -304,7 +326,10 @@ func _xr_input(delta: float) -> void:
 	if _just(right_ctrl, "by_button"):
 		Game.try_slow_time()
 	if _just(left_ctrl, "menu_button"):
-		show_help()
+		if menu_mode:
+			show_help()
+		else:
+			menu_pressed.emit()
 
 
 func _just(ctrl: XRController3D, button: String) -> bool:
@@ -406,6 +431,14 @@ func _finish_teleport() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if xr_mode:
 		return
+	if menu_mode or get_tree().paused:
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			_pc_click = true
+		elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).physical_keycode in [KEY_H, KEY_F1]:
+			show_help()
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
 		rotate(up_dir, -motion.relative.x * MOUSE_SENSITIVITY)
@@ -502,3 +535,81 @@ func show_help() -> void:
 		Game.say("Main droite : lame · stick gauche-droite = tourner · stick vers l'avant = téléportation · B = ralentir le temps · clic stick = vignettage", 9.0)
 	else:
 		Game.say("ZQSD/WASD : marcher · Souris : regarder · Clic gauche : lame · Clic droit maintenu : télékinésie · E : bouclier · A/Q : ralentir le temps · Espace : saut · Échap : libérer la souris", 10.0)
+
+
+# ---------------------------------------------------------------- Pointeur de menu
+
+func _build_laser() -> void:
+	_laser = MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.004
+	c.bottom_radius = 0.004
+	c.height = 1.0
+	c.radial_segments = 6
+	_laser.mesh = c
+	_laser.material_override = Palette.glow(Color(0.4, 0.95, 1.0), 2.0)
+	_laser.top_level = true
+	_laser.visible = false
+	_laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_laser)
+	_laser_dot = Build.mesh(self, Build.sphere_mesh(0.012, 8, 4), Palette.glow(Color(0.8, 1.0, 1.0), 2.5), Vector3.ZERO)
+	_laser_dot.top_level = true
+	_laser_dot.visible = false
+
+
+func _menu_pointer() -> void:
+	var head := get_head()
+	var panel_near := false
+	for p in get_tree().get_nodes_in_group("menu_panel"):
+		if (p as Node3D).is_visible_in_tree() and (p as Node3D).global_position.distance_to(head.global_position) < 12.0:
+			panel_near = true
+	if not panel_near:
+		_laser.visible = false
+		_laser_dot.visible = false
+		_pc_click = false
+		return
+	var from: Vector3
+	var dir: Vector3
+	var clicked := false
+	if xr_mode:
+		from = right_ctrl.global_position
+		dir = -right_ctrl.global_transform.basis.z.normalized()
+		var trig := right_ctrl.get_float("trigger") > 0.6
+		clicked = trig and not _trigger_was
+		_trigger_was = trig
+	else:
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		var mp := get_viewport().get_mouse_position()
+		from = desktop_camera.project_ray_origin(mp)
+		dir = desktop_camera.project_ray_normal(mp)
+		clicked = _pc_click
+		_pc_click = false
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * 12.0)
+	q.collision_mask = MenuPanel.LAYER_UI
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var end := from + dir * 3.0
+	var body: Object = null
+	if not hit.is_empty():
+		end = hit["position"]
+		body = hit["collider"]
+	for p in get_tree().get_nodes_in_group("menu_panel"):
+		var panel := p as MenuPanel
+		if body != null and panel.is_ancestor_of(body as Node):
+			panel.hover(body)
+			if clicked:
+				panel.click(body)
+				if xr_mode:
+					_on_right_haptic(0.4, 0.05)
+		else:
+			panel.hover(null)
+	if xr_mode:
+		var v := end - from
+		var length := maxf(v.length(), 0.01)
+		var up := Vector3.UP if absf(v.normalized().dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
+		var b := Basis.looking_at(v / length, up) * Basis(Vector3.RIGHT, deg_to_rad(90.0))
+		b.y = b.y * length
+		_laser.global_transform = Transform3D(b, from + v * 0.5)
+		_laser.visible = true
+	_laser_dot.global_position = end
+	_laser_dot.visible = body != null

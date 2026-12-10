@@ -28,27 +28,38 @@ var _current_music := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for bus in ["Musique", "Effets"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Master")
 	for n in NAMES:
 		_streams[n] = _load(n, n in LOOPS)
-	for i in range(1, 6):
+	for i in range(0, 6):
 		_streams["music_%d" % i] = _load("music_%d" % i, true)
 	for i in range(POOL_3D):
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 4.0
 		p.max_distance = 60.0
 		p.attenuation_filter_cutoff_hz = 9000.0
+		p.bus = &"Effets"
 		add_child(p)
 		_pool3d.append(p)
 	for i in range(POOL_2D):
 		var p := AudioStreamPlayer.new()
+		p.bus = &"Effets"
 		add_child(p)
 		_pool2d.append(p)
 	for i in range(2):
 		var m := AudioStreamPlayer.new()
 		m.volume_db = -80.0
+		m.bus = &"Musique"
 		add_child(m)
 		_music.append(m)
 	Game.time_slowed.connect(_on_time_slowed)
+	Game.settings_changed.connect(apply_volumes)
+	apply_volumes()
 	Game.gravity_changed.connect(func(_up: Vector3) -> void: play("gravity", -3.0))
 	Game.player_hit.connect(func() -> void: play("hurt", -2.0))
 	Game.player_died.connect(func() -> void: play("die", -2.0))
@@ -107,6 +118,7 @@ func loop_on(node: Node3D, n: String, volume_db: float = -6.0, unit_size: float 
 	p.unit_size = unit_size
 	p.max_distance = 40.0
 	p.autoplay = true
+	p.bus = &"Effets"
 	node.add_child(p)
 	return p
 
@@ -145,3 +157,13 @@ func _on_time_slowed(active: bool) -> void:
 	AudioServer.playback_speed_scale = 0.72 if active else 1.0
 	play("slow_start" if active else "slow_end", -2.0)
 
+
+
+func apply_volumes() -> void:
+	for pair in [["Musique", Game.music_volume], ["Effets", Game.sfx_volume]]:
+		var i := AudioServer.get_bus_index(pair[0])
+		if i < 0:
+			continue
+		var v: int = pair[1]
+		AudioServer.set_bus_mute(i, v <= 0)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v / 10.0, 0.01)) + 2.0)

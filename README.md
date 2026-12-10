@@ -45,6 +45,12 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Arène de trois gardiens (bouclier pour renvoyer les tirs, lame), puis la porte du Cœur s'ouvre.
 - La vérité sur le joueur et la Grande Fracture, puis trois fins au choix : Restaurer, Créer, Libérer.
 
+## Menus et sauvegarde
+
+- Menu titre dans le sanctuaire : Continuer, Nouvelle partie, Choisir un monde (mondes atteints), Options et confort, Commandes.
+- Pause en jeu : bouton Menu (main gauche) en VR, Échap ou Tab sur PC. En VR on vise avec la main droite et on valide à la gâchette.
+- La progression, les options de confort et les volumes (musique, bruitages) sont sauvegardés.
+
 ## Son
 
 - Tous les sons sont créés par synthèse par `tools/gen_audio.py` (aucun fichier externe, aucune licence) : bruitages des pouvoirs, ennemis, portails, et une musique en boucle par monde.

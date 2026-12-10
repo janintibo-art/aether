@@ -319,6 +319,23 @@ def soft_bell(f, d=2.5):
 
 
 def music():
+    saved = rng.bit_generator.state
+    # Menu titre : thème lent et ample (la majeur), cloches et chœur doux
+    L = Loop(32.0)
+    chords = [[45, 52, 57, 61, 64], [41, 48, 53, 57, 64], [38, 50, 54, 57, 62], [40, 52, 56, 59, 64]]
+    for i, ch in enumerate(chords):
+        for m in ch:
+            L.place(pad_note(note(m), 8.0, cutoff=1300, att=3.0, rel=3.5), i * 8.0, pan=rng.uniform(-0.6, 0.6), gain=0.15)
+            L.place(pad_note(note(m + 12), 8.0, cutoff=2200, att=3.5, rel=3.0, wave="sine"), i * 8.0 + 0.5, pan=rng.uniform(-0.8, 0.8), gain=0.05)
+    theme = [76, 73, 69, 71, 72, 69, 74, 76]
+    for k, m in enumerate(theme):
+        L.place(soft_bell(note(m), 3.5), 2.0 + k * 4.0, pan=0.3 * np.sin(k), gain=0.2)
+        L.place(soft_bell(note(m + 12), 2.5), 2.0 + k * 4.0 + 1.5, pan=-0.3 * np.sin(k), gain=0.06)
+    L.reverb(4.5, 0.5)
+    L.add_noise_bed(250, 1400, 0.035, 2, seed=3)
+    L.write("music_0")
+    rng.bit_generator.state = saved  # les musiques des mondes restent identiques
+
     # Monde 1 — Jardins célestes : ré lydien, nappes lumineuses, carillons, vent
     L = Loop(32.0)
     chords = [[50, 57, 61, 64, 66], [47, 54, 57, 61, 64], [43, 50, 54, 57, 61], [45, 52, 57, 59, 64]]
