@@ -58,10 +58,13 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 
 ## Fluidité
 
-- Options > Qualité graphique : basse, moyenne, haute (sauvegardée). Par défaut : haute sur PC, moyenne sur Quest.
+- Rendu : Forward+ sur PC (Vulkan), Compatibilité sur Quest (léger).
+- Options > Qualité graphique : basse, moyenne, haute, ultra (PC seulement), sauvegardée. Par défaut : ultra sur PC, moyenne sur Quest.
+  - Ultra (PC) : occlusion ambiante, lumière indirecte (SSIL), reflets sur les sols polis (SSR), ombres douces 8192,
+    ombres des grandes lampes, MSAA 4x + FXAA (sans FXAA en VR).
   - Basse : résolution 3D réduite (75 % PC, 80 % Quest), sans anticrénelage, sans lueur ni ombres, 40 % des particules.
   - Moyenne : pleine résolution, MSAA 2x ; sur PC lueur et ombres courtes (30 m), 75 % des particules.
-  - Haute : MSAA 4x ; sur PC lueur et ombres longues (60 m). Sur Quest, lueur et ombres restent coupées.
+  - Haute : MSAA 4x ; sur PC lueur, ombres longues (60 m) et occlusion ambiante. Sur Quest, lueur et ombres restent coupées.
 - Options > Compteur d'images/s (ou F3 sur PC) : images/s, cible (fréquence du casque ou 60), pire image en ms, qualité.
   Vert = fluide, jaune = un peu juste, rouge = trop lent.
 

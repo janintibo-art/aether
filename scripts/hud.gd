@@ -183,7 +183,7 @@ func _update_fps(real_delta: float) -> void:
 	if Game.xr_active and xr != null and xr.display_refresh_rate > 1.0:
 		target = xr.display_refresh_rate
 	var fps := Engine.get_frames_per_second()
-	_fps.text = "%d i/s  (cible %d)\npire image : %.1f ms\nqualité : %s" % [fps, int(target), _worst_ms, Quality.NAMES[clampi(Game.quality, 0, 2)]]
+	_fps.text = "%d i/s  (cible %d)\npire image : %.1f ms\nqualité : %s" % [fps, int(target), _worst_ms, Quality.NAMES[clampi(Game.quality, 0, Quality.max_level())]]
 	if fps >= target * 0.95:
 		_fps.modulate = Color(0.5, 1.0, 0.6)
 	elif fps >= target * 0.8:

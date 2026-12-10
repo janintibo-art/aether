@@ -83,7 +83,7 @@ func show_page(page: String) -> void:
 			items.append(["opt_turn", "Rotation : " + ("fluide" if Game.smooth_turn else "par crans"), true])
 			items.append(["opt_vignette", "Vignettage en mouvement : " + ("oui" if Game.vignette else "non"), true])
 			items.append(["opt_seated", "Position : " + ("assis" if Game.seated else "debout"), true])
-			items.append(["opt_quality", "Qualité graphique : " + Quality.NAMES[clampi(Game.quality, 0, 2)], true])
+			items.append(["opt_quality", "Qualité graphique : " + Quality.NAMES[clampi(Game.quality, 0, Quality.max_level())], true])
 			items.append(["opt_fps", "Compteur d'images/s : " + ("affiché" if Game.show_fps else "masqué"), true])
 			items.append(["step_music", "Musique : %d / 10" % Game.music_volume, true])
 			items.append(["step_sfx", "Bruitages : %d / 10" % Game.sfx_volume, true])

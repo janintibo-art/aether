@@ -56,7 +56,7 @@ func load_save() -> void:
 	seated = bool(cfg.get_value("confort", "seated", seated))
 	music_volume = clampi(int(cfg.get_value("son", "music", music_volume)), 0, 10)
 	sfx_volume = clampi(int(cfg.get_value("son", "sfx", sfx_volume)), 0, 10)
-	quality = clampi(int(cfg.get_value("graphismes", "quality", quality)), -1, 2)
+	quality = clampi(int(cfg.get_value("graphismes", "quality_v14", quality)), -1, 3)
 	show_fps = bool(cfg.get_value("graphismes", "show_fps", show_fps))
 
 
@@ -69,7 +69,7 @@ func save() -> void:
 	cfg.set_value("confort", "seated", seated)
 	cfg.set_value("son", "music", music_volume)
 	cfg.set_value("son", "sfx", sfx_volume)
-	cfg.set_value("graphismes", "quality", quality)
+	cfg.set_value("graphismes", "quality_v14", quality)
 	cfg.set_value("graphismes", "show_fps", show_fps)
 	cfg.save(SAVE_PATH)
 
@@ -148,7 +148,7 @@ func toggle_setting(setting: String) -> void:
 			seated = not seated
 			say("Mode " + ("assis" if seated else "debout"), 2.5)
 		"quality":
-			quality = (quality + 1) % 3
+			quality = (quality + 1) % (Quality.max_level() + 1)
 			say("Qualité graphique : " + Quality.NAMES[quality], 2.5)
 		"fps":
 			show_fps = not show_fps
