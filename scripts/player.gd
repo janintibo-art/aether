@@ -1,0 +1,432 @@
+class_name AetherPlayer
+extends CharacterBody3D
+
+## Joueur d'AETHER : VR (OpenXR, Quest 3 / PC VR) ou PC classique (clavier + souris).
+##
+## VR — main gauche : stick = déplacement, gâchette = télékinésie, poignée = bouclier,
+##      X = assis/debout, Y = rotation crans/fluide, clic stick = déplacement continu/téléportation,
+##      Menu = aide.
+## VR — main droite : lame énergétique, stick gauche/droite = rotation, stick vers l'avant = téléportation,
+##      B = ralentir le temps, clic stick = vignettage.
+## PC — ZQSD/WASD, souris, clic gauche = lame, clic droit = télékinésie, E = bouclier,
+##      A = ralentir le temps, Espace = saut, H = aide, Échap = libérer la souris.
+
+const WALK_SPEED := 2.6
+const SNAP_ANGLE := 45.0
+const SMOOTH_TURN_SPEED := 110.0
+const MOUSE_SENSITIVITY := 0.0025
+const STAND_HEIGHT := 1.65
+const SEATED_OFFSET := 0.45
+
+var xr_mode := false
+var origin: XROrigin3D
+var xr_camera: XRCamera3D
+var desktop_camera: Camera3D
+var left_ctrl: XRController3D
+var right_ctrl: XRController3D
+var left_rig: Node3D
+var right_rig: Node3D
+var telekinesis: Telekinesis
+var blade: EnergyBlade
+var shield: EnergyShield
+var hud: Hud
+
+var spawn_point := Vector3.ZERO
+var _pitch := 0.0
+var _snap_ready := true
+var _prev: Dictionary = {}
+var _teleport_aiming := false
+var _teleport_valid := false
+var _teleport_target := Vector3.ZERO
+var _teleport_dots: Array[MeshInstance3D] = []
+var _teleport_marker: MeshInstance3D
+var _swinging := false
+var _rig_rest := Transform3D.IDENTITY
+
+
+func setup(use_xr: bool) -> void:
+	xr_mode = use_xr
+	collision_layer = Build.LAYER_PLAYER
+	collision_mask = Build.LAYER_WORLD | Build.LAYER_MOVABLE
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.3
+
+	var cs := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.28
+	capsule.height = 1.5
+	cs.shape = capsule
+	cs.position = Vector3(0, 0.75, 0)
+	add_child(cs)
+
+	origin = XROrigin3D.new()
+	origin.name = "XROrigin3D"
+	add_child(origin)
+
+	xr_camera = XRCamera3D.new()
+	xr_camera.name = "XRCamera3D"
+	xr_camera.near = 0.05
+	xr_camera.far = 600.0
+	origin.add_child(xr_camera)
+
+	left_ctrl = XRController3D.new()
+	left_ctrl.name = "LeftHand"
+	left_ctrl.tracker = &"left_hand"
+	left_ctrl.pose = &"aim"
+	origin.add_child(left_ctrl)
+
+	right_ctrl = XRController3D.new()
+	right_ctrl.name = "RightHand"
+	right_ctrl.tracker = &"right_hand"
+	right_ctrl.pose = &"aim"
+	origin.add_child(right_ctrl)
+
+	left_rig = _make_hand(true)
+	right_rig = _make_hand(false)
+
+	telekinesis = Telekinesis.new()
+	left_rig.add_child(telekinesis)
+	shield = EnergyShield.new()
+	left_rig.add_child(shield)
+	blade = EnergyBlade.new()
+	right_rig.add_child(blade)
+
+	telekinesis.haptic.connect(_on_left_haptic)
+	blade.haptic.connect(_on_right_haptic)
+
+	hud = Hud.new()
+
+	if xr_mode:
+		xr_camera.current = true
+		left_ctrl.add_child(left_rig)
+		right_ctrl.add_child(right_rig)
+		xr_camera.add_child(hud)
+	else:
+		desktop_camera = Camera3D.new()
+		desktop_camera.name = "DesktopCamera"
+		desktop_camera.position = Vector3(0, STAND_HEIGHT, 0)
+		desktop_camera.near = 0.05
+		desktop_camera.far = 600.0
+		desktop_camera.fov = 75.0
+		origin.add_child(desktop_camera)
+		desktop_camera.current = true
+		desktop_camera.add_child(left_rig)
+		desktop_camera.add_child(right_rig)
+		left_rig.position = Vector3(-0.24, -0.22, -0.42)
+		_rig_rest = Transform3D(Basis.from_euler(Vector3(deg_to_rad(10.0), deg_to_rad(-12.0), deg_to_rad(-15.0))), Vector3(0.26, -0.26, -0.38))
+		right_rig.transform = _rig_rest
+		desktop_camera.add_child(hud)
+
+	_build_teleport_visuals()
+	Game.settings_changed.connect(_apply_settings)
+	Game.player_hit.connect(_on_player_hit)
+	_apply_settings()
+
+
+func get_head() -> Node3D:
+	return xr_camera if xr_mode else desktop_camera
+
+
+func respawn(at: Vector3) -> void:
+	spawn_point = at
+	global_position = at
+	velocity = Vector3.ZERO
+	rotation = Vector3.ZERO
+	if xr_mode:
+		origin.position = Vector3(0.0, SEATED_OFFSET if Game.seated else 0.0, 0.0)
+		XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
+
+
+# ---------------------------------------------------------------- Mains
+
+func _make_hand(left: bool) -> Node3D:
+	var rig := Node3D.new()
+	rig.name = "LeftRig" if left else "RightRig"
+	var white := Palette.solid(Palette.WHITE, 0.3, 0.1)
+	var palm := Build.mesh(rig, Build.box_mesh(Vector3(0.08, 0.035, 0.1)), white, Vector3(0, -0.01, 0.06))
+	palm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Build.mesh(rig, Build.cyl_mesh(0.045, 0.05, 0.12, 12), Palette.solid(Palette.DARK, 0.4, 0.4), Vector3(0, -0.01, 0.16), Vector3(90, 0, 0))
+	Build.mesh(rig, Build.torus_mesh(0.045, 0.058, 16, 4), Palette.glow(Palette.CYAN, 1.5), Vector3(0, -0.01, 0.12), Vector3(90, 0, 0))
+	if left:
+		# Émetteur d'Aether sur l'avant-bras gauche
+		Build.mesh(rig, Build.octahedron(0.022, 0.03), Palette.glow(Palette.CYAN, 2.0), Vector3(0, 0.025, 0.08))
+	return rig
+
+
+# ---------------------------------------------------------------- Boucle
+
+func _physics_process(delta: float) -> void:
+	var real_delta := delta / maxf(Engine.time_scale, 0.01)
+	if xr_mode:
+		_follow_head()
+		_xr_input(real_delta)
+	else:
+		_desktop_input(real_delta)
+
+	if not is_on_floor():
+		velocity.y -= 9.8 * real_delta
+	elif velocity.y < 0.0:
+		velocity.y = 0.0
+	var saved := velocity
+	velocity = velocity / maxf(Engine.time_scale, 0.01)
+	move_and_slide()
+	velocity = saved if not is_on_floor() else Vector3(saved.x, 0.0, saved.z)
+
+	if global_position.y < -35.0:
+		Game.say("Tu as chuté dans la mer de nuages… L'Aether te ramène.", 3.0)
+		respawn(spawn_point)
+
+
+## Garde le corps physique sous la tête du joueur (VR à l'échelle de la pièce).
+func _follow_head() -> void:
+	var offset := xr_camera.global_position - global_position
+	offset.y = 0.0
+	if offset.length() < 0.05:
+		return
+	var before := global_position
+	move_and_collide(offset)
+	var moved := global_position - before
+	origin.global_position -= moved
+
+
+func _xr_input(delta: float) -> void:
+	var stick_l := left_ctrl.get_vector2("primary")
+	var stick_r := right_ctrl.get_vector2("primary")
+
+	# Déplacement continu (relatif au regard)
+	var comfort := 0.0
+	var move := Vector3.ZERO
+	if Game.continuous_move and stick_l.length() > 0.15:
+		var basis := xr_camera.global_transform.basis
+		var fwd := -basis.z
+		fwd.y = 0.0
+		fwd = fwd.normalized()
+		var right := basis.x
+		right.y = 0.0
+		right = right.normalized()
+		move = (fwd * stick_l.y + right * stick_l.x) * WALK_SPEED
+		comfort = clampf(stick_l.length(), 0.0, 1.0)
+	velocity.x = move.x
+	velocity.z = move.z
+
+	# Rotation
+	if Game.smooth_turn:
+		if absf(stick_r.x) > 0.2 and not _teleport_aiming:
+			_turn(-stick_r.x * deg_to_rad(SMOOTH_TURN_SPEED) * delta)
+			comfort = maxf(comfort, absf(stick_r.x))
+	else:
+		if absf(stick_r.x) > 0.7 and _snap_ready and not _teleport_aiming:
+			_turn(-signf(stick_r.x) * deg_to_rad(SNAP_ANGLE))
+			_snap_ready = false
+		elif absf(stick_r.x) < 0.3:
+			_snap_ready = true
+	hud.set_comfort(comfort)
+
+	# Téléportation : stick droit vers l'avant, relâcher pour sauter
+	if stick_r.y > 0.6:
+		_aim_teleport()
+	elif _teleport_aiming and stick_r.y < 0.3:
+		_finish_teleport()
+
+	# Pouvoirs
+	telekinesis.update_power(left_ctrl.get_float("trigger") > 0.5, delta)
+	shield.set_active(left_ctrl.get_float("grip") > 0.5)
+
+	# Boutons
+	if _just(left_ctrl, "ax_button"):
+		Game.toggle_setting("seated")
+	if _just(left_ctrl, "by_button"):
+		Game.toggle_setting("turn")
+	if _just(left_ctrl, "primary_click"):
+		Game.toggle_setting("move")
+	if _just(right_ctrl, "primary_click"):
+		Game.toggle_setting("vignette")
+	if _just(right_ctrl, "by_button"):
+		Game.try_slow_time()
+	if _just(left_ctrl, "menu_button"):
+		show_help()
+
+
+func _just(ctrl: XRController3D, button: String) -> bool:
+	var key := String(ctrl.name) + button
+	var now := ctrl.is_button_pressed(button)
+	var before: bool = _prev.get(key, false)
+	_prev[key] = now
+	return now and not before
+
+
+func _turn(angle: float) -> void:
+	var head_before := xr_camera.global_position
+	rotate_y(angle)
+	var head_after := xr_camera.global_position
+	global_position += Vector3(head_before.x - head_after.x, 0.0, head_before.z - head_after.z)
+
+
+# ---------------------------------------------------------------- Téléportation
+
+func _build_teleport_visuals() -> void:
+	var dot_mat := Palette.glow(Palette.CYAN, 1.6)
+	var dot_mesh := Build.sphere_mesh(0.025, 6, 3)
+	for i in range(16):
+		var d := MeshInstance3D.new()
+		d.mesh = dot_mesh
+		d.material_override = dot_mat
+		d.top_level = true
+		d.visible = false
+		add_child(d)
+		_teleport_dots.append(d)
+	_teleport_marker = MeshInstance3D.new()
+	_teleport_marker.mesh = Build.torus_mesh(0.3, 0.38, 32, 4)
+	_teleport_marker.material_override = Palette.glow(Palette.CYAN, 1.8)
+	_teleport_marker.top_level = true
+	_teleport_marker.visible = false
+	add_child(_teleport_marker)
+
+
+func _aim_teleport() -> void:
+	_teleport_aiming = true
+	_teleport_valid = false
+	var pos := right_ctrl.global_position
+	var vel := -right_ctrl.global_transform.basis.z.normalized() * 8.0
+	var space := get_world_3d().direct_space_state
+	var step := 0.06
+	var dot_index := 0
+	for i in range(48):
+		var next := pos + vel * step
+		vel.y -= 9.8 * step
+		var q := PhysicsRayQueryParameters3D.create(pos, next)
+		q.collision_mask = Build.LAYER_WORLD
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var n: Vector3 = hit["normal"]
+			if n.y > 0.7:
+				_teleport_valid = true
+				_teleport_target = hit["position"]
+			break
+		if i % 3 == 0 and dot_index < _teleport_dots.size():
+			_teleport_dots[dot_index].global_position = next
+			_teleport_dots[dot_index].visible = true
+			dot_index += 1
+		pos = next
+	for j in range(dot_index, _teleport_dots.size()):
+		_teleport_dots[j].visible = false
+	_teleport_marker.visible = _teleport_valid
+	if _teleport_valid:
+		_teleport_marker.global_position = _teleport_target + Vector3(0, 0.03, 0)
+
+
+func _finish_teleport() -> void:
+	_teleport_aiming = false
+	for d in _teleport_dots:
+		d.visible = false
+	_teleport_marker.visible = false
+	if _teleport_valid:
+		var head_offset := xr_camera.global_position - global_position
+		head_offset.y = 0.0
+		global_position = _teleport_target
+		origin.global_position -= head_offset
+		velocity = Vector3.ZERO
+
+
+# ---------------------------------------------------------------- Mode PC
+
+func _unhandled_input(event: InputEvent) -> void:
+	if xr_mode:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var motion := event as InputEventMouseMotion
+		rotate_y(-motion.relative.x * MOUSE_SENSITIVITY)
+		_pitch = clampf(_pitch - motion.relative.y * MOUSE_SENSITIVITY, deg_to_rad(-85.0), deg_to_rad(85.0))
+		desktop_camera.rotation.x = _pitch
+	elif event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_swing()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var key := (event as InputEventKey).physical_keycode
+		match key:
+			KEY_ESCAPE:
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			KEY_Q:
+				Game.try_slow_time()
+			KEY_H, KEY_F1:
+				show_help()
+			KEY_SPACE:
+				if is_on_floor():
+					velocity.y = 4.2
+
+
+func _desktop_input(delta: float) -> void:
+	var input := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		input.y += 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		input.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		input.x += 1.0
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		input.x -= 1.0
+	input = input.limit_length(1.0)
+	var fwd := -global_transform.basis.z
+	var right := global_transform.basis.x
+	var speed := WALK_SPEED * (1.6 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
+	var move := (fwd * input.y + right * input.x) * speed
+	velocity.x = move.x
+	velocity.z = move.z
+
+	var shielding := Input.is_physical_key_pressed(KEY_E)
+	shield.set_active(shielding)
+	left_rig.position = Vector3(0.0, -0.08, -0.5) if shielding else Vector3(-0.24, -0.22, -0.42)
+	var aim := desktop_camera.global_position - desktop_camera.global_transform.basis.z * 12.0
+	left_rig.look_at(aim, Vector3.UP)
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	telekinesis.update_power(captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), delta)
+
+
+func _swing() -> void:
+	if _swinging:
+		return
+	_swinging = true
+	var raised := Transform3D(Basis.from_euler(Vector3(deg_to_rad(70.0), deg_to_rad(-25.0), deg_to_rad(-30.0))), Vector3(0.3, -0.1, -0.35))
+	var struck := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-40.0), deg_to_rad(35.0), deg_to_rad(20.0))), Vector3(-0.05, -0.3, -0.45))
+	var tw := create_tween()
+	tw.tween_property(right_rig, "transform", raised, 0.08)
+	tw.tween_property(right_rig, "transform", struck, 0.14)
+	tw.tween_property(right_rig, "transform", _rig_rest, 0.22)
+	tw.tween_callback(_end_swing)
+
+
+func _end_swing() -> void:
+	_swinging = false
+
+
+# ---------------------------------------------------------------- Divers
+
+func _apply_settings() -> void:
+	if xr_mode:
+		origin.position.y = SEATED_OFFSET if Game.seated else 0.0
+
+
+func _on_left_haptic(strength: float, duration: float) -> void:
+	if xr_mode:
+		left_ctrl.trigger_haptic_pulse("haptic", 0.0, strength, duration, 0.0)
+
+
+func _on_right_haptic(strength: float, duration: float) -> void:
+	if xr_mode:
+		right_ctrl.trigger_haptic_pulse("haptic", 0.0, strength, duration, 0.0)
+
+
+func _on_player_hit() -> void:
+	_on_left_haptic(0.7, 0.2)
+	_on_right_haptic(0.7, 0.2)
+
+
+func show_help() -> void:
+	if xr_mode:
+		Game.say("Main gauche : stick = marcher · gâchette = télékinésie · poignée = bouclier · X = assis/debout · Y = rotation crans/fluide · clic stick = téléportation seule", 9.0)
+		Game.say("Main droite : lame · stick gauche-droite = tourner · stick vers l'avant = téléportation · B = ralentir le temps · clic stick = vignettage", 9.0)
+	else:
+		Game.say("ZQSD/WASD : marcher · Souris : regarder · Clic gauche : lame · Clic droit maintenu : télékinésie · E : bouclier · A/Q : ralentir le temps · Espace : saut · Échap : libérer la souris", 10.0)

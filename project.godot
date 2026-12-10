@@ -1,0 +1,43 @@
+; Fichier de configuration du projet Godot 4.7 — AETHER
+
+config_version=5
+
+[application]
+
+config/name="AETHER — Les Mondes suspendus"
+config/description="Prototype VR : Les Jardins célestes"
+config/version="0.1.0"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.02, 0.03, 0.08, 1)
+boot_splash/image="res://assets/logo.png"
+config/icon="res://icon.png"
+
+[autoload]
+
+Game="*res://scripts/game.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
+[physics]
+
+common/physics_ticks_per_second=72
+3d/default_gravity=9.8
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=2
+
+[xr]
+
+openxr/enabled=true
+openxr/startup_alert=false
+openxr/foveation_level=3
+openxr/foveation_dynamic=true
+shaders/enabled=true

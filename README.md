@@ -1,0 +1,48 @@
+# AETHER — Les Mondes suspendus
+
+Prototype VR du monde 1, **Les Jardins célestes**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
+
+Moteur : Godot 4.7.2 (gratuit, open source), rendu Compatibility, OpenXR + plugin OpenXR Vendors (Meta).
+Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
+
+## Contenu du prototype
+
+- Réveil dans le sanctuaire, voix mystérieuse.
+- Télékinésie : attirer 3 cristaux d'Aether (deux sur des îlots flottants, un enfermé derrière une membrane).
+- Lame énergétique : trancher la membrane, frapper les drones.
+- Bouclier énergétique : bloquer et renvoyer les tirs des drones.
+- Manipulation temporelle : ralentir le temps 4 s (recharge 10 s).
+- Pont de lumière, 2 drones gardiens, portail vers le monde suivant (fin du prototype).
+- Confort VR : déplacement continu ou téléportation seule, rotation par crans ou fluide, vignettage, mode assis.
+- Sans casque, l'.exe se joue au clavier et à la souris.
+
+## Commandes
+
+**Quest 3 — main gauche** : stick = marcher, gâchette = télékinésie, poignée = bouclier,
+X = assis/debout, Y = rotation crans/fluide, clic stick = téléportation seule, Menu = aide.
+
+**Quest 3 — main droite** : lame, stick gauche/droite = tourner, stick vers l'avant puis relâcher = téléportation,
+B = ralentir le temps, clic stick = vignettage.
+
+**PC** : ZQSD (ou WASD), souris, clic gauche = lame, clic droit maintenu = télékinésie, E = bouclier,
+A = ralentir le temps (Q en QWERTY), Espace = saut, H = aide, Échap = libérer la souris.
+
+## Compilation
+
+Chaque `git push` sur `main` lance `.github/workflows/build.yml`, qui produit deux artefacts :
+
+- `AETHER-Quest3-apk` : `AETHER_Quest3.apk`
+- `AETHER-Windows-exe` : `AETHER.exe` (un seul fichier)
+
+## Signature de l'APK
+
+Sans secret, chaque compilation signe l'APK avec une clé temporaire : il faut désinstaller l'ancienne
+version du casque avant d'installer la nouvelle. Pour garder la même clé, ajouter au dépôt les secrets
+`AETHER_KEYSTORE_BASE64` (keystore encodé en base64, alias `aether`) et `AETHER_KEYSTORE_PASSWORD`.
+
+## Arborescence
+
+- `project.godot`, `export_presets.cfg` : configuration Godot et exports.
+- `scenes/main.tscn` : scène de départ.
+- `scripts/` : tout le jeu (le décor est construit en code, pas de modèle 3D externe).
+- `.github/` : compilation automatique.

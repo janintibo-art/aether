@@ -1,0 +1,100 @@
+name: Compilation AETHER
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
+  VENDORS_VERSION: "5.1.0"
+
+jobs:
+  windows:
+    name: PC Windows (.exe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/godot_dl
+          key: godot-${{ env.GODOT_VERSION }}-vendors-${{ env.VENDORS_VERSION }}-v1
+
+      - name: Téléchargement de Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: bash .github/scripts/download_godot.sh
+
+      - name: Installation de Godot
+        run: bash .github/scripts/install_godot.sh
+
+      - name: Import du projet
+        run: godot --headless --import || godot --headless --import
+
+      - name: Export Windows
+        run: |
+          mkdir -p build/windows
+          godot --headless --export-release "Windows" build/windows/AETHER.exe
+          test -f build/windows/AETHER.exe
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AETHER-Windows-exe
+          path: build/windows/AETHER.exe
+          if-no-files-found: error
+
+  quest:
+    name: Meta Quest 3 (.apk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/godot_dl
+          key: godot-${{ env.GODOT_VERSION }}-vendors-${{ env.VENDORS_VERSION }}-v1
+
+      - name: Téléchargement de Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: bash .github/scripts/download_godot.sh
+
+      - name: Installation de Godot
+        run: bash .github/scripts/install_godot.sh
+
+      - name: SDK Android
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" "platform-tools" > /dev/null
+
+      - name: Préparation Android (gabarit Gradle + plugin OpenXR Meta)
+        run: bash .github/scripts/prepare_android.sh "${{ github.run_number }}"
+
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.AETHER_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.AETHER_KEYSTORE_PASSWORD }}
+        run: bash .github/scripts/keystore.sh
+
+      - name: Import du projet
+        run: godot --headless --import || godot --headless --import
+
+      - name: Export Quest 3
+        run: |
+          mkdir -p build/android
+          godot --headless --export-release "Quest3" build/android/AETHER_Quest3.apk
+          test -f build/android/AETHER_Quest3.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: AETHER-Quest3-apk
+          path: build/android/AETHER_Quest3.apk
+          if-no-files-found: error
