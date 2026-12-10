@@ -28,12 +28,14 @@ static func apply(root: Node, viewport: Viewport) -> void:
 	var adv := is_advanced()
 	# Résolution 3D et anticrénelage
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	# Ultra sur écran : rendu en 2x2 puis réduit (suréchantillonnage), image nette sans flou d'anticrénelage
+	var supersample := adv and q == 3 and not Game.xr_active
 	if q == 0:
 		viewport.scaling_3d_scale = 0.8 if mobile else 0.75
 	else:
-		viewport.scaling_3d_scale = 1.0
-	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if (adv and q == 3 and not Game.xr_active) else Viewport.SCREEN_SPACE_AA_DISABLED
+		viewport.scaling_3d_scale = 2.0 if supersample else 1.0
+	viewport.msaa_3d = Viewport.MSAA_2X if supersample else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.mesh_lod_threshold = 0.5 if q == 3 else 1.0
 	if adv:
 		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q == 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
@@ -46,6 +48,18 @@ static func apply(root: Node, viewport: Viewport) -> void:
 		if not env.has_meta("glow_base"):
 			env.set_meta("glow_base", env.glow_intensity)
 		env.glow_intensity = float(env.get_meta("glow_base"))
+		# Lueur serrée autour des néons en Forward+ (les grands niveaux voilaient l'image)
+		if not env.has_meta("glow_threshold_base"):
+			env.set_meta("glow_threshold_base", env.glow_hdr_threshold)
+		env.glow_hdr_threshold = float(env.get_meta("glow_threshold_base")) + (0.35 if adv else 0.0)
+		if adv:
+			env.set_glow_level(0, 0.0)
+			env.set_glow_level(1, 0.6)
+			env.set_glow_level(2, 1.0)
+			env.set_glow_level(3, 0.7)
+			env.set_glow_level(4, 0.25)
+			env.set_glow_level(5, 0.0)
+			env.set_glow_level(6, 0.0)
 		env.ssao_enabled = adv and q >= 2
 		env.ssao_radius = 1.4
 		env.ssao_intensity = 1.6 if q == 3 else 1.2
@@ -54,7 +68,7 @@ static func apply(root: Node, viewport: Viewport) -> void:
 		env.ssao_light_affect = 0.15
 		env.ssil_enabled = adv and q == 3
 		env.ssil_radius = 4.0
-		env.ssil_intensity = 0.9
+		env.ssil_intensity = 0.7
 		env.ssr_enabled = adv and q == 3
 		env.ssr_max_steps = 64
 		env.ssr_fade_in = 0.15
@@ -66,15 +80,10 @@ static func apply(root: Node, viewport: Viewport) -> void:
 			env.fog_aerial_perspective = float(df[0]) if (adv and q >= 2) else 0.0
 			env.fog_height = float(df[1])
 			env.fog_height_density = float(df[2]) if (adv and q >= 2) else 0.0
-	# Flou de profondeur lointain sur écran (ultra, hors VR)
+	# Pas de flou de profondeur : il rendait des zones floues en ultra
 	var cam := viewport.get_camera_3d()
 	if cam != null:
-		var attr := CameraAttributesPractical.new()
-		attr.dof_blur_far_enabled = adv and q == 3 and not Game.xr_active
-		attr.dof_blur_far_distance = 70.0
-		attr.dof_blur_far_transition = 90.0
-		attr.dof_blur_amount = 0.04
-		cam.attributes = attr
+		cam.attributes = null
 	for l in root.find_children("*", "DirectionalLight3D", true, false):
 		var light := l as DirectionalLight3D
 		if not light.has_meta("shadow_base"):

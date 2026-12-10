@@ -61,7 +61,8 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Rendu : Forward+ sur PC (Vulkan), Compatibilité sur Quest (léger).
 - Options > Qualité graphique : basse, moyenne, haute, ultra (PC seulement), sauvegardée. Par défaut : ultra sur PC, moyenne sur Quest.
   - Ultra (PC) : occlusion ambiante, lumière indirecte (SSIL), reflets sur les sols polis (SSR), ombres douces 8192,
-    ombres des grandes lampes, MSAA 4x + FXAA (sans FXAA en VR).
+    ombres des grandes lampes ; sur écran, rendu suréchantillonné 2x2 + MSAA 2x (image nette, sans FXAA ni flou de profondeur),
+    en VR MSAA 4x. Lueur resserrée autour des néons (v16 : corrige les zones floues).
   - Basse : résolution 3D réduite (75 % PC, 80 % Quest), sans anticrénelage, sans lueur ni ombres, 40 % des particules.
   - Moyenne : pleine résolution, MSAA 2x ; sur PC lueur et ombres courtes (30 m), 75 % des particules.
   - Haute : MSAA 4x ; sur PC lueur, ombres longues (60 m) et occlusion ambiante. Sur Quest, lueur et ombres restent coupées.
@@ -73,7 +74,7 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - scripts/depth.gd ajoute à chaque monde des couches lointaines qui s'estompent dans la brume :
   archipel d'îles flottantes (monde 1), métropole jusqu'à l'horizon (monde 2), colonnes et cristaux au fond du gouffre (monde 3),
   mesas sur la mer de dunes (monde 4), modules de station dans le noir (monde 5). Deux fois moins d'objets sur Quest.
-- PC (haute, ultra) : perspective aérienne et brume basse ; en ultra sur écran, léger flou des lointains.
+- PC (haute, ultra) : perspective aérienne et brume basse.
 
 ## Installateur Windows
 
