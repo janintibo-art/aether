@@ -32,6 +32,7 @@ var shield: EnergyShield
 var hud: Hud
 
 var spawn_point := Vector3.ZERO
+var spawn_up := Vector3.UP
 var _pitch := 0.0
 var _snap_ready := true
 var _prev: Dictionary = {}
@@ -130,13 +131,17 @@ func get_head() -> Node3D:
 	return xr_camera if xr_mode else desktop_camera
 
 
-func respawn(at: Vector3) -> void:
+func respawn(at: Vector3, up: Vector3 = Vector3.UP) -> void:
 	spawn_point = at
+	spawn_up = up
 	global_position = at
 	velocity = Vector3.ZERO
-	up_dir = Vector3.UP
-	up_direction = Vector3.UP
+	up_dir = up
+	up_direction = up
 	rotation = Vector3.ZERO
+	if up.dot(Vector3.UP) < -0.5:
+		# Tête en bas (plafond) : demi-tour autour de l'axe Z, regard vers -Z conservé.
+		global_basis = Basis(Vector3.BACK, PI)
 	if xr_mode:
 		origin.position = Vector3(0.0, SEATED_OFFSET if Game.seated else 0.0, 0.0)
 		XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
@@ -230,8 +235,11 @@ func _physics_process(delta: float) -> void:
 		velocity -= up_dir * minf(velocity.dot(up_dir), 0.0)
 
 	if global_position.y < -35.0:
-		Game.say("Tu as chuté dans la mer de nuages… L'Aether te ramène.", 3.0)
-		respawn(spawn_point)
+		Game.say("Tu as chuté dans le vide… L'Aether te ramène.", 3.0)
+		respawn(spawn_point, spawn_up)
+	elif global_position.y > 60.0:
+		Game.say("Tu es tombé dans le ciel… L'Aether te ramène.", 3.0)
+		respawn(spawn_point, spawn_up)
 
 
 ## Garde le corps physique sous la tête du joueur (VR à l'échelle de la pièce).

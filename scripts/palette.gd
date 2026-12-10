@@ -287,3 +287,67 @@ static func windows(key: String, wall: Color, lit_ratio: float = 0.3) -> ShaderM
 	m.set_shader_parameter("wall", wall)
 	m.set_shader_parameter("lit_ratio", lit_ratio)
 	return m
+
+
+## Sable : ondulations des dunes, grains scintillants ; dune_height > 0 soulève le maillage (décor seulement).
+const SAND_SHADER := """
+shader_type spatial;
+uniform vec3 color_a : source_color = vec3(0.55, 0.33, 0.14);
+uniform vec3 color_b : source_color = vec3(0.98, 0.74, 0.4);
+uniform float scale = 0.25;
+uniform float dune_height = 0.0;
+uniform float dune_scale = 0.02;
+varying vec3 wpos;
+%s
+float dune(vec2 p) {
+	return vnoise(vec3(p * dune_scale, 0.5)) * 0.7 + vnoise(vec3(p * dune_scale * 2.7, 3.5)) * 0.3;
+}
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (dune_height > 0.0) {
+		float h = dune(wpos.xz);
+		float hx = dune(wpos.xz + vec2(1.0, 0.0));
+		float hz = dune(wpos.xz + vec2(0.0, 1.0));
+		VERTEX.y += h * dune_height;
+		NORMAL = normalize(vec3((h - hx) * dune_height, 1.0, (h - hz) * dune_height));
+		wpos.y += h * dune_height;
+	}
+}
+void fragment() {
+	vec3 p = wpos * scale;
+	float n = vnoise(p * 0.6) * 0.6 + vnoise(p * 1.7) * 0.4;
+	float rip = sin((wpos.x * 0.8 + wpos.z * 1.9) * 2.6 + n * 9.0) * 0.5 + 0.5;
+	vec3 col = mix(color_a, color_b, smoothstep(0.2, 0.8, n));
+	col *= 0.82 + 0.18 * rip;
+	ALBEDO = col;
+	ROUGHNESS = 0.92;
+	float fade = 1.0 - smoothstep(5.0, 22.0, length(CAMERA_POSITION_WORLD - wpos));
+	float g = hash3(floor(wpos * 45.0));
+	float sparkle = step(0.996, g) * fade;
+	EMISSION = vec3(1.0, 0.9, 0.7) * sparkle * 1.1;
+}
+"""
+
+
+static func sand(key: String, a: Color, b: Color, scale: float = 0.25, dune_height: float = 0.0) -> ShaderMaterial:
+	var k := "sand_" + key
+	if _cache.has(k):
+		return _cache[k]
+	var m := shader_material(k, SAND_SHADER % NOISE_LIB)
+	m.set_shader_parameter("color_a", a)
+	m.set_shader_parameter("color_b", b)
+	m.set_shader_parameter("scale", scale)
+	m.set_shader_parameter("dune_height", dune_height)
+	return m
+
+
+## Planète teintée (même shader que la planète des Jardins, couleurs libres).
+static func planet_tinted(key: String, ocean: Color, cloud: Color, rim: Color) -> ShaderMaterial:
+	var k := "planet_" + key
+	if _cache.has(k):
+		return _cache[k]
+	var m := shader_material(k, PLANET_SHADER)
+	m.set_shader_parameter("ocean", ocean)
+	m.set_shader_parameter("cloud", cloud)
+	m.set_shader_parameter("rim_color", rim)
+	return m

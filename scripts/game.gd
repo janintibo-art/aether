@@ -13,7 +13,7 @@ signal gravity_changed(up: Vector3)
 const MAX_HEALTH := 5
 const SLOW_SCALE := 0.35
 const SLOW_DURATION := 4.0
-const SLOW_COOLDOWN := 10.0
+const SLOW_COOLDOWN := 6.0
 
 var health := MAX_HEALTH
 var xr_active := false

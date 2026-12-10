@@ -1,6 +1,6 @@
 # AETHER — Les Mondes suspendus
 
-Prototype VR des mondes 1 à 3, **Les Jardins célestes**, **La Cité silencieuse** et **Les Profondeurs de cristal**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
+Prototype VR des mondes 1 à 4, **Les Jardins célestes**, **La Cité silencieuse**, **Les Profondeurs de cristal** et **Le Désert inversé**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
 
 Moteur : Godot 4.7.2 (gratuit, open source), rendu Compatibility, OpenXR + plugin OpenXR Vendors (Meta).
 Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
@@ -11,7 +11,7 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Télékinésie : attirer 3 cristaux d'Aether (deux sur des îlots flottants, un enfermé derrière une membrane).
 - Lame énergétique : trancher la membrane, frapper les drones.
 - Bouclier énergétique : bloquer et renvoyer les tirs des drones.
-- Manipulation temporelle : ralentir le temps 4 s (recharge 10 s).
+- Manipulation temporelle : ralentir le temps 4 s (recharge 6 s).
 - Pont de lumière, 2 drones gardiens, portail vers le monde suivant (fin du prototype).
 - Confort VR : déplacement continu ou téléportation seule, rotation par crans ou fluide, vignettage, mode assis.
 - Sans casque, l'.exe se joue au clavier et à la souris.
@@ -30,6 +30,13 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Gravité : une plaque violette fait basculer la gravité, on marche sur le mur pour franchir le gouffre.
   La bascule passe par un court fondu au noir, sans rotation imposée de la vue.
 - Rideau de cristal à trancher, sentinelle sur un pilier, 2 cristaux de résonance, drones de cristal.
+
+## Monde 4 — Le Désert inversé
+
+- Sable doré, obsidienne et ambre ; le ciel est une mer de dunes, un soleil d'ambre géant.
+- Une rampe mène à une plaque qui retourne la gravité : la route passe au plafond, au-dessus du vide.
+- Deux moulinets de sable trop rapides : ralentir le temps pour passer. Un voile de sable à trancher.
+- Retour sur la mesa : 2 cœurs d'ambre (obélisque, cage), sentinelle, drones, portail.
 
 ## Commandes
 
