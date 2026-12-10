@@ -63,6 +63,7 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
   - Ultra (PC) : occlusion ambiante, lumière indirecte (SSIL), reflets sur les sols polis (SSR), ombres douces 8192,
     ombres des grandes lampes ; sur écran, rendu suréchantillonné 2x2 + MSAA 2x (image nette, sans FXAA ni flou de profondeur),
     en VR MSAA 4x. Lueur resserrée autour des néons (v16 : corrige les zones floues).
+    v17 : suréchantillonnage adapté à l'écran (1080p 2x2, 1440p 1,5x, 4K 1x), main gauche et reflet du soleil moins éblouissants.
   - Basse : résolution 3D réduite (75 % PC, 80 % Quest), sans anticrénelage, sans lueur ni ombres, 40 % des particules.
   - Moyenne : pleine résolution, MSAA 2x ; sur PC lueur et ombres courtes (30 m), 75 % des particules.
   - Haute : MSAA 4x ; sur PC lueur, ombres longues (60 m) et occlusion ambiante. Sur Quest, lueur et ombres restent coupées.

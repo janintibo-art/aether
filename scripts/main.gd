@@ -45,6 +45,7 @@ func _ready() -> void:
 	Depth.decorate(world)
 	Quality.apply(self, get_viewport())
 	Game.settings_changed.connect(func() -> void: Quality.apply(self, get_viewport()))
+	get_viewport().size_changed.connect(func() -> void: Quality.apply(self, get_viewport()))
 	Sfx.music(Game.world_index)
 	if world is WorldMenu:
 		(world as WorldMenu).panel.request.connect(_on_menu_request)

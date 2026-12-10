@@ -18,6 +18,14 @@ static func default_level() -> int:
 	return 1 if OS.has_feature("android") else 3
 
 
+## Ultra sur écran : autant de pixels calculés qu'un 1080p en 2x2 (8,3 millions), au plus 2x2.
+## 1080p -> 2.0, 1440p -> 1.5, 4K -> 1.0 : l'ultra reste fluide sur les grands écrans.
+static func supersample_scale(viewport: Viewport) -> float:
+	var size := viewport.get_visible_rect().size
+	var pixels := maxf(size.x * size.y, 1.0)
+	return clampf(snappedf(sqrt(1920.0 * 1080.0 * 4.0 / pixels), 0.05), 1.0, 2.0)
+
+
 static func is_advanced() -> bool:
 	return RenderingServer.get_current_rendering_method() != "gl_compatibility"
 
@@ -33,7 +41,7 @@ static func apply(root: Node, viewport: Viewport) -> void:
 	if q == 0:
 		viewport.scaling_3d_scale = 0.8 if mobile else 0.75
 	else:
-		viewport.scaling_3d_scale = 2.0 if supersample else 1.0
+		viewport.scaling_3d_scale = supersample_scale(viewport) if supersample else 1.0
 	viewport.msaa_3d = Viewport.MSAA_2X if supersample else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.mesh_lod_threshold = 0.5 if q == 3 else 1.0
@@ -92,6 +100,8 @@ static func apply(root: Node, viewport: Viewport) -> void:
 		var base: float = light.get_meta("shadow_base")
 		light.directional_shadow_max_distance = maxf(base, 90.0) if q == 3 else (base if q == 2 else minf(base, 30.0))
 		light.shadow_blur = 1.5 if q == 3 else 1.0
+		# Reflet du soleil moins éblouissant sur les sols polis (faisait une tache claire)
+		light.light_specular = 0.45
 	# Les lampes ponctuelles projettent des ombres en ultra
 	for l in root.find_children("*", "OmniLight3D", true, false):
 		(l as OmniLight3D).shadow_enabled = adv and q == 3 and (l as OmniLight3D).omni_range >= 12.0
