@@ -42,6 +42,7 @@ func _ready() -> void:
 			world.name = "JardinsCelestes"
 	add_child(world)
 	world.build(player)
+	Depth.decorate(world)
 	Quality.apply(self, get_viewport())
 	Game.settings_changed.connect(func() -> void: Quality.apply(self, get_viewport()))
 	Sfx.music(Game.world_index)

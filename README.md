@@ -68,6 +68,13 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Options > Compteur d'images/s (ou F3 sur PC) : images/s, cible (fréquence du casque ou 60), pire image en ms, qualité.
   Vert = fluide, jaune = un peu juste, rouge = trop lent.
 
+## Profondeur (v15)
+
+- scripts/depth.gd ajoute à chaque monde des couches lointaines qui s'estompent dans la brume :
+  archipel d'îles flottantes (monde 1), métropole jusqu'à l'horizon (monde 2), colonnes et cristaux au fond du gouffre (monde 3),
+  mesas sur la mer de dunes (monde 4), modules de station dans le noir (monde 5). Deux fois moins d'objets sur Quest.
+- PC (haute, ultra) : perspective aérienne et brume basse ; en ultra sur écran, léger flou des lointains.
+
 ## Installateur Windows
 
 - La CI produit aussi `AETHER_Setup.exe` (artefact « AETHER-Windows-installateur ») : écran de démarrage avec le logo,

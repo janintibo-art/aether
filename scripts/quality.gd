@@ -60,6 +60,21 @@ static func apply(root: Node, viewport: Viewport) -> void:
 		env.ssr_fade_in = 0.15
 		env.ssr_fade_out = 2.0
 		env.ssr_depth_tolerance = 0.3
+		# Profondeur : perspective aérienne et brume basse (PC, haute et ultra)
+		if env.has_meta("depth_fog"):
+			var df: Array = env.get_meta("depth_fog")
+			env.fog_aerial_perspective = float(df[0]) if (adv and q >= 2) else 0.0
+			env.fog_height = float(df[1])
+			env.fog_height_density = float(df[2]) if (adv and q >= 2) else 0.0
+	# Flou de profondeur lointain sur écran (ultra, hors VR)
+	var cam := viewport.get_camera_3d()
+	if cam != null:
+		var attr := CameraAttributesPractical.new()
+		attr.dof_blur_far_enabled = adv and q == 3 and not Game.xr_active
+		attr.dof_blur_far_distance = 70.0
+		attr.dof_blur_far_transition = 90.0
+		attr.dof_blur_amount = 0.04
+		cam.attributes = attr
 	for l in root.find_children("*", "DirectionalLight3D", true, false):
 		var light := l as DirectionalLight3D
 		if not light.has_meta("shadow_base"):
