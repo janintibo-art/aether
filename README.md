@@ -1,6 +1,6 @@
 # AETHER — Les Mondes suspendus
 
-Prototype VR des mondes 1 et 2, **Les Jardins célestes** et **La Cité silencieuse**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
+Prototype VR des mondes 1 à 3, **Les Jardins célestes**, **La Cité silencieuse** et **Les Profondeurs de cristal**, pour Meta Quest 3 (.apk) et PC Windows (.exe).
 
 Moteur : Godot 4.7.2 (gratuit, open source), rendu Compatibility, OpenXR + plugin OpenXR Vendors (Meta).
 Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
@@ -23,6 +23,13 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Trancher le verrou du portail, passer sur la tour des sentinelles, rapporter 2 cœurs d'énergie,
   vaincre les drones orange, prendre la sortie.
 - Sur PC, F5 passe directement au monde suivant (pour tester).
+
+## Monde 3 — Les Profondeurs de cristal
+
+- Caverne violette, indigo et turquoise, gouffre sans fond, cristal d'origine.
+- Gravité : une plaque violette fait basculer la gravité, on marche sur le mur pour franchir le gouffre.
+  La bascule passe par un court fondu au noir, sans rotation imposée de la vue.
+- Rideau de cristal à trancher, sentinelle sur un pilier, 2 cristaux de résonance, drones de cristal.
 
 ## Commandes
 

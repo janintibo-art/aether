@@ -42,6 +42,9 @@ var _teleport_dots: Array[MeshInstance3D] = []
 var _teleport_marker: MeshInstance3D
 var _swinging := false
 var _rig_rest := Transform3D.IDENTITY
+## Direction « haut » du joueur : elle change avec les plaques de gravité.
+var up_dir := Vector3.UP
+var _gravity_busy := false
 
 
 func setup(use_xr: bool) -> void:
@@ -131,6 +134,8 @@ func respawn(at: Vector3) -> void:
 	spawn_point = at
 	global_position = at
 	velocity = Vector3.ZERO
+	up_dir = Vector3.UP
+	up_direction = Vector3.UP
 	rotation = Vector3.ZERO
 	if xr_mode:
 		origin.position = Vector3(0.0, SEATED_OFFSET if Game.seated else 0.0, 0.0)
@@ -143,15 +148,46 @@ func warp(to: Vector3, yaw_delta: float) -> void:
 	var carried_offset := Vector3.ZERO
 	if carried != null and is_instance_valid(carried):
 		carried_offset = carried.global_position - global_position
-	var head_before := get_head().global_position
-	rotate_y(yaw_delta)
-	var head_after := get_head().global_position
-	global_position += Vector3(head_before.x - head_after.x, 0.0, head_before.z - head_after.z)
+	rotate(up_dir, yaw_delta)
 	global_position = to
 	velocity = Vector3.ZERO
 	spawn_point = to
 	if carried != null and is_instance_valid(carried):
 		carried.global_position = to + carried_offset.rotated(Vector3.UP, yaw_delta) + Vector3(0, 0.2, 0)
+
+
+## Change la gravité du joueur. Un court fondu au noir masque la bascule (confort VR) :
+## aucune rotation n'est imposée pendant que l'image est visible.
+func change_gravity(new_up: Vector3) -> void:
+	new_up = new_up.normalized()
+	if _gravity_busy or new_up.is_equal_approx(up_dir):
+		return
+	_gravity_busy = true
+	hud.blackout(0.18, 0.35)
+	get_tree().create_timer(0.18, true, false, true).timeout.connect(_apply_gravity.bind(new_up))
+
+
+func _apply_gravity(new_up: Vector3) -> void:
+	var fwd := -get_head().global_transform.basis.z
+	fwd = fwd - new_up * fwd.dot(new_up)
+	if fwd.length() < 0.1:
+		fwd = up_dir - new_up * up_dir.dot(new_up)
+	if fwd.length() < 0.1:
+		fwd = new_up.cross(Vector3.RIGHT)
+	fwd = fwd.normalized()
+	var right := fwd.cross(new_up).normalized()
+	# Bascule autour du centre du corps : on ne rentre pas dans le mur d'arrivée.
+	var center := global_position + up_dir * 0.75
+	global_basis = Basis(right, new_up, -fwd)
+	if not xr_mode:
+		_pitch = 0.0
+		desktop_camera.rotation.x = 0.0
+	global_position = center - new_up * 0.75
+	up_dir = new_up
+	up_direction = new_up
+	velocity = Vector3.ZERO
+	_gravity_busy = false
+	Game.gravity_changed.emit(new_up)
 
 
 # ---------------------------------------------------------------- Mains
@@ -180,14 +216,18 @@ func _physics_process(delta: float) -> void:
 	else:
 		_desktop_input(real_delta)
 
+	var v_up := velocity.dot(up_dir)
 	if not is_on_floor():
-		velocity.y -= 9.8 * real_delta
-	elif velocity.y < 0.0:
-		velocity.y = 0.0
+		v_up -= 9.8 * real_delta
+	elif v_up < 0.0:
+		v_up = 0.0
+	velocity = (velocity - up_dir * velocity.dot(up_dir)) + up_dir * v_up
 	var saved := velocity
 	velocity = velocity / maxf(Engine.time_scale, 0.01)
 	move_and_slide()
-	velocity = saved if not is_on_floor() else Vector3(saved.x, 0.0, saved.z)
+	velocity = saved
+	if is_on_floor():
+		velocity -= up_dir * minf(velocity.dot(up_dir), 0.0)
 
 	if global_position.y < -35.0:
 		Game.say("Tu as chuté dans la mer de nuages… L'Aether te ramène.", 3.0)
@@ -197,7 +237,7 @@ func _physics_process(delta: float) -> void:
 ## Garde le corps physique sous la tête du joueur (VR à l'échelle de la pièce).
 func _follow_head() -> void:
 	var offset := xr_camera.global_position - global_position
-	offset.y = 0.0
+	offset -= up_dir * offset.dot(up_dir)
 	if offset.length() < 0.05:
 		return
 	var before := global_position
@@ -215,16 +255,11 @@ func _xr_input(delta: float) -> void:
 	var move := Vector3.ZERO
 	if Game.continuous_move and stick_l.length() > 0.15:
 		var basis := xr_camera.global_transform.basis
-		var fwd := -basis.z
-		fwd.y = 0.0
-		fwd = fwd.normalized()
-		var right := basis.x
-		right.y = 0.0
-		right = right.normalized()
+		var fwd := _flat(-basis.z)
+		var right := _flat(basis.x)
 		move = (fwd * stick_l.y + right * stick_l.x) * WALK_SPEED
 		comfort = clampf(stick_l.length(), 0.0, 1.0)
-	velocity.x = move.x
-	velocity.z = move.z
+	_set_planar_velocity(move)
 
 	# Rotation
 	if Game.smooth_turn:
@@ -274,9 +309,23 @@ func _just(ctrl: XRController3D, button: String) -> bool:
 
 func _turn(angle: float) -> void:
 	var head_before := xr_camera.global_position
-	rotate_y(angle)
+	rotate(up_dir, angle)
 	var head_after := xr_camera.global_position
-	global_position += Vector3(head_before.x - head_after.x, 0.0, head_before.z - head_after.z)
+	global_position += _flat_raw(head_before - head_after)
+
+
+## Vecteur projeté sur le plan du sol courant (perpendiculaire à up_dir), normalisé.
+func _flat(v: Vector3) -> Vector3:
+	var f := v - up_dir * v.dot(up_dir)
+	return f.normalized() if f.length() > 0.0001 else Vector3.ZERO
+
+
+func _flat_raw(v: Vector3) -> Vector3:
+	return v - up_dir * v.dot(up_dir)
+
+
+func _set_planar_velocity(move: Vector3) -> void:
+	velocity = up_dir * velocity.dot(up_dir) + _flat_raw(move)
 
 
 # ---------------------------------------------------------------- Téléportation
@@ -310,13 +359,13 @@ func _aim_teleport() -> void:
 	var dot_index := 0
 	for i in range(48):
 		var next := pos + vel * step
-		vel.y -= 9.8 * step
+		vel -= up_dir * 9.8 * step
 		var q := PhysicsRayQueryParameters3D.create(pos, next)
 		q.collision_mask = Build.LAYER_WORLD
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
 			var n: Vector3 = hit["normal"]
-			if n.y > 0.7:
+			if n.dot(up_dir) > 0.7:
 				_teleport_valid = true
 				_teleport_target = hit["position"]
 			break
@@ -338,8 +387,7 @@ func _finish_teleport() -> void:
 		d.visible = false
 	_teleport_marker.visible = false
 	if _teleport_valid:
-		var head_offset := xr_camera.global_position - global_position
-		head_offset.y = 0.0
+		var head_offset := _flat_raw(xr_camera.global_position - global_position)
 		global_position = _teleport_target
 		origin.global_position -= head_offset
 		velocity = Vector3.ZERO
@@ -352,7 +400,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
-		rotate_y(-motion.relative.x * MOUSE_SENSITIVITY)
+		rotate(up_dir, -motion.relative.x * MOUSE_SENSITIVITY)
 		_pitch = clampf(_pitch - motion.relative.y * MOUSE_SENSITIVITY, deg_to_rad(-85.0), deg_to_rad(85.0))
 		desktop_camera.rotation.x = _pitch
 	elif event is InputEventMouseButton and event.pressed:
@@ -372,7 +420,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				show_help()
 			KEY_SPACE:
 				if is_on_floor():
-					velocity.y = 4.2
+					velocity += up_dir * 4.2
 
 
 func _desktop_input(delta: float) -> void:
@@ -390,14 +438,13 @@ func _desktop_input(delta: float) -> void:
 	var right := global_transform.basis.x
 	var speed := WALK_SPEED * (1.6 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
 	var move := (fwd * input.y + right * input.x) * speed
-	velocity.x = move.x
-	velocity.z = move.z
+	_set_planar_velocity(move)
 
 	var shielding := Input.is_physical_key_pressed(KEY_E)
 	shield.set_active(shielding)
 	left_rig.position = Vector3(0.08, -0.2, -0.55) if shielding else Vector3(-0.24, -0.22, -0.42)
 	var aim := desktop_camera.global_position - desktop_camera.global_transform.basis.z * 12.0
-	left_rig.look_at(aim, Vector3.UP)
+	left_rig.look_at(aim, up_dir)
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	telekinesis.update_power(captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT), delta)
 

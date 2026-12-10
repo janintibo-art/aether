@@ -7,6 +7,7 @@ signal cut
 
 var _broken := false
 var _visual: Node3D
+var color := Palette.ROSE
 
 
 func setup(size: Vector3) -> void:
@@ -14,9 +15,9 @@ func setup(size: Vector3) -> void:
 	collision_mask = 0
 	_visual = Node3D.new()
 	add_child(_visual)
-	Build.mesh(_visual, Build.box_mesh(size), Palette.ghost(Palette.ROSE, 0.4), Vector3.ZERO)
-	Build.mesh(_visual, Build.box_mesh(Vector3(size.x, 0.04, size.z + 0.02)), Palette.glow(Palette.ROSE, 1.5), Vector3(0, size.y * 0.5, 0))
-	Build.mesh(_visual, Build.box_mesh(Vector3(size.x, 0.04, size.z + 0.02)), Palette.glow(Palette.ROSE, 1.5), Vector3(0, -size.y * 0.5, 0))
+	Build.mesh(_visual, Build.box_mesh(size), Palette.ghost(color, 0.4), Vector3.ZERO)
+	Build.mesh(_visual, Build.box_mesh(Vector3(size.x, 0.04, size.z + 0.02)), Palette.glow(color, 1.5), Vector3(0, size.y * 0.5, 0))
+	Build.mesh(_visual, Build.box_mesh(Vector3(size.x, 0.04, size.z + 0.02)), Palette.glow(color, 1.5), Vector3(0, -size.y * 0.5, 0))
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = size

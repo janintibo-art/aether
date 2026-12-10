@@ -19,12 +19,13 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, blend_mix, fog_disabled;
 uniform float comfort = 0.0;
 uniform float flash = 0.0;
+uniform float blackout = 0.0;
 void fragment() {
 	float d = length(UV - vec2(0.5)) * 2.0;
 	float c = smoothstep(0.55 - comfort * 0.25, 1.0 - comfort * 0.3, d) * comfort;
 	float f = smoothstep(0.2, 1.0, d) * flash;
-	ALBEDO = mix(vec3(0.0), vec3(1.0, 0.1, 0.25), f / max(c + f, 0.001));
-	ALPHA = clamp(c + f, 0.0, 1.0);
+	ALBEDO = mix(vec3(0.0), vec3(1.0, 0.1, 0.25), f / max(c + f, 0.001)) * (1.0 - blackout);
+	ALPHA = clamp(c + f + blackout, 0.0, 1.0);
 }
 """
 
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_vignette_mat.render_priority = 8
 	_vignette_mat.set_shader_parameter("comfort", 0.0)
 	_vignette_mat.set_shader_parameter("flash", 0.0)
+	_vignette_mat.set_shader_parameter("blackout", 0.0)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.5, 0.5)
 	_vignette = MeshInstance3D.new()
@@ -78,6 +80,22 @@ func _ready() -> void:
 	Game.health_changed.connect(_on_health)
 	Game.player_hit.connect(_on_hit)
 	_on_health(Game.health, Game.MAX_HEALTH)
+
+
+var _blackout := 0.0
+
+
+## Fondu au noir rapide (bascule de gravité) : noir en fade_in s, retour en fade_out s.
+func blackout(fade_in: float, fade_out: float) -> void:
+	var tw := create_tween()
+	tw.set_ignore_time_scale(true)
+	tw.tween_method(_set_blackout, 0.0, 1.0, fade_in)
+	tw.tween_method(_set_blackout, 1.0, 0.0, fade_out)
+
+
+func _set_blackout(v: float) -> void:
+	_blackout = v
+	_vignette_mat.set_shader_parameter("blackout", v)
 
 
 func set_comfort(target: float) -> void:
@@ -109,7 +127,7 @@ func _process(delta: float) -> void:
 	var target := _comfort if Game.vignette else 0.0
 	_vignette_mat.set_shader_parameter("comfort", move_toward(current, target, real_delta * 3.0))
 	_vignette_mat.set_shader_parameter("flash", _flash)
-	_vignette.visible = _flash > 0.0 or current > 0.01 or target > 0.0
+	_vignette.visible = _flash > 0.0 or current > 0.01 or target > 0.0 or _blackout > 0.0
 
 
 func _on_message(text: String, duration: float) -> void:

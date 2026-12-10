@@ -8,6 +8,7 @@ signal player_hit
 signal player_died
 signal settings_changed
 signal time_slowed(active: bool)
+signal gravity_changed(up: Vector3)
 
 const MAX_HEALTH := 5
 const SLOW_SCALE := 0.35
