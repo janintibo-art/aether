@@ -51,6 +51,12 @@ Toute la compilation se fait sur GitHub Actions : aucun PC nécessaire.
 - Pause en jeu : bouton Menu (main gauche) en VR, Échap ou Tab sur PC. En VR on vise avec la main droite et on valide à la gâchette.
 - La progression, les options de confort et les volumes (musique, bruitages) sont sauvegardés.
 
+## Installateur Windows
+
+- La CI produit aussi `AETHER_Setup.exe` (artefact « AETHER-Windows-installateur ») : écran de démarrage avec le logo,
+  musique du menu titre pendant l'installation, galerie des cinq mondes, raccourcis menu Démarrer et bureau, désinstallation.
+- Script : `installer/aether.nsi` (NSIS). Images : `tools/make_installer_art.py`.
+
 ## Son
 
 - Tous les sons sont créés par synthèse par `tools/gen_audio.py` (aucun fichier externe, aucune licence) : bruitages des pouvoirs, ennemis, portails, et une musique en boucle par monde.
