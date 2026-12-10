@@ -66,7 +66,7 @@ func setup(use_xr: bool) -> void:
 	xr_camera = XRCamera3D.new()
 	xr_camera.name = "XRCamera3D"
 	xr_camera.near = 0.05
-	xr_camera.far = 600.0
+	xr_camera.far = 900.0
 	origin.add_child(xr_camera)
 
 	left_ctrl = XRController3D.new()
@@ -106,7 +106,7 @@ func setup(use_xr: bool) -> void:
 		desktop_camera.name = "DesktopCamera"
 		desktop_camera.position = Vector3(0, STAND_HEIGHT, 0)
 		desktop_camera.near = 0.05
-		desktop_camera.far = 600.0
+		desktop_camera.far = 900.0
 		desktop_camera.fov = 75.0
 		origin.add_child(desktop_camera)
 		desktop_camera.current = true

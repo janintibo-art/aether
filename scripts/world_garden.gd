@@ -41,11 +41,13 @@ func _build_environment() -> void:
 	var mobile := OS.has_feature("android")
 
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.16, 0.27, 0.62)
-	sky_mat.sky_horizon_color = Color(0.98, 0.66, 0.74)
-	sky_mat.ground_horizon_color = Color(0.98, 0.72, 0.78)
-	sky_mat.ground_bottom_color = Color(0.55, 0.45, 0.66)
-	sky_mat.sun_angle_max = 20.0
+	sky_mat.sky_top_color = Color(0.2, 0.36, 0.8)
+	sky_mat.sky_horizon_color = Color(1.0, 0.62, 0.66)
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_horizon_color = Color(1.0, 0.72, 0.78)
+	sky_mat.ground_bottom_color = Color(0.62, 0.5, 0.75)
+	sky_mat.sun_angle_max = 25.0
+	sky_mat.sun_curve = 0.08
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 
@@ -53,30 +55,47 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color(1.0, 0.94, 0.92)
+	env.ambient_light_sky_contribution = 0.45
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 6.0
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.92, 0.7, 0.8)
-	env.fog_density = 0.0035
+	env.fog_light_color = Color(0.98, 0.7, 0.78)
+	env.fog_density = 0.0028
 	env.fog_sky_affect = 0.0
 	env.glow_enabled = not mobile
-	env.glow_intensity = 0.6
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.7
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.2
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.18
+	env.adjustment_contrast = 1.12
 
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.92, 0.85)
-	sun.light_energy = 1.1
-	sun.rotation_degrees = Vector3(-38, 35, 0)
+	sun.light_color = Color(1.0, 0.86, 0.78)
+	sun.light_energy = 1.5
+	sun.rotation_degrees = Vector3(-32, 150, 0)
+	sun.shadow_opacity = 0.75
 	sun.shadow_enabled = not mobile
 	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
 
-	# Lune pâle
-	Build.mesh(self, Build.sphere_mesh(14.0, 24, 12), Palette.glow(Color(0.9, 0.85, 1.0), 0.9), Vector3(120, 140, -260))
+	# Lune pâle et grande planète bleue (comme dans l'illustration)
+	Build.mesh(self, Build.sphere_mesh(9.0, 20, 10), Palette.glow(Color(0.92, 0.9, 1.0), 0.95), Vector3(110, 150, -250))
+	var planet := Build.mesh(self, Build.sphere_mesh(190.0, 48, 24), Palette.planet(), Vector3(-90, 120, -430))
+	planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	planet.rotation_degrees = Vector3(20, 30, 0)
+	var ring := Build.mesh(self, Build.torus_mesh(235.0, 243.0, 96, 4), Palette.ghost(Color(0.85, 0.92, 1.0), 0.3), Vector3(-90, 120, -430), Vector3(72, 20, 10))
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # ---------------------------------------------------------------- Île principale
@@ -84,15 +103,26 @@ func _build_environment() -> void:
 func _build_main_island() -> void:
 	Build.island(self, Vector3.ZERO, 12.0, 14.0, Palette.CYAN)
 
-	# Dallage et lignes de néon
+	# Dallage : joints entre les grandes dalles polies
+	var groove := Palette.solid(Palette.GROOVE, 0.5)
+	for k in range(-5, 6):
+		var x := float(k) * 2.0 + 1.0
+		if absf(x) < 11.5:
+			var chord := 2.0 * sqrt(144.0 - x * x) - 0.6
+			Build.mesh(self, Build.box_mesh(Vector3(0.03, 0.006, chord)), groove, Vector3(x, 0.003, 0))
+			Build.mesh(self, Build.box_mesh(Vector3(chord, 0.006, 0.03)), groove, Vector3(0, 0.003, x))
+
+	# Lignes de néon
 	for i in range(-2, 3):
-		Build.mesh(self, Build.box_mesh(Vector3(0.05, 0.02, 20.0)), Palette.glow(Palette.CYAN, 1.2), Vector3(i * 3.0, 0.01, 0))
-	Build.mesh(self, Build.box_mesh(Vector3(20.0, 0.02, 0.05)), Palette.glow(Palette.CYAN, 1.2), Vector3(0, 0.01, 3.5))
+		if i != 0:
+			Build.mesh(self, Build.box_mesh(Vector3(0.06, 0.02, 20.0)), Palette.glow(Palette.CYAN, 1.6), Vector3(i * 3.0, 0.01, 0))
+	Build.mesh(self, Build.box_mesh(Vector3(0.08, 0.02, 24.0)), Palette.glow(Palette.PEACH, 1.6), Vector3(0, 0.012, -1.0))
+	Build.mesh(self, Build.box_mesh(Vector3(20.0, 0.02, 0.06)), Palette.glow(Palette.CYAN, 1.6), Vector3(0, 0.01, 3.5))
 	Build.mesh(self, Build.torus_mesh(2.6, 2.7, 40, 4), Palette.glow(Palette.ROSE, 1.3), Vector3(0, 0.02, 0))
 
 	# Arbres rouges sur le pourtour
 	var tree_spots := [
-		Vector3(-9, 0, 4), Vector3(9.5, 0, 3), Vector3(-7, 0, -7.5), Vector3(8, 0, -7),
+		Vector3(-9, 0, 4), Vector3(9.5, 0, 3), Vector3(-9.2, 0, -5.2), Vector3(9.4, 0, -4.8),
 		Vector3(-4, 0, 9.5), Vector3(5, 0, 9), Vector3(10.5, 0, -1), Vector3(-10.5, 0, -2),
 	]
 	for i in range(tree_spots.size()):
@@ -133,10 +163,20 @@ func _build_temple() -> void:
 	Build.solid_box(temple, Vector3(6.4, 0.5, 1.0), Vector3(0, 6.2, -0.4), white)
 	Build.mesh(temple, Build.box_mesh(Vector3(6.0, 0.05, 1.02)), Palette.glow(Palette.CYAN, 1.5), Vector3(0, 5.95, -0.4))
 
-	# Grand anneau (halo)
-	Build.mesh(temple, Build.torus_mesh(7.0, 7.5, 64, 8), white, Vector3(0, 6.5, -1.5), Vector3(90, 0, 0))
-	Build.mesh(temple, Build.torus_mesh(6.9, 7.05, 64, 4), Palette.glow(Palette.CYAN, 1.6), Vector3(0, 6.5, -1.4), Vector3(90, 0, 0))
-	Build.mesh(temple, Build.torus_mesh(7.45, 7.6, 64, 4), Palette.glow(Palette.ROSE, 1.5), Vector3(0, 6.5, -1.6), Vector3(90, 0, 0))
+	# Arche monumentale : anneau de pierre blanche, néon pêche à l'intérieur
+	var arch_white := Palette.polished(Palette.WHITE, 0.25, 0.15)
+	Build.mesh(temple, Build.torus_mesh(7.2, 8.8, 72, 4), arch_white, Vector3(0, 6.0, -1.8), Vector3(90, 0, 45))
+	Build.mesh(temple, Build.torus_mesh(7.05, 7.3, 72, 4), Palette.glow(Palette.PEACH, 2.0), Vector3(0, 6.0, -1.8), Vector3(90, 0, 0))
+	Build.mesh(temple, Build.torus_mesh(8.75, 8.9, 72, 4), Palette.glow(Palette.CYAN, 1.6), Vector3(0, 6.0, -1.8), Vector3(90, 0, 0))
+
+	# Flèches de la cité autour du sanctuaire
+	var spires := [
+		[Vector3(-5.6, 0, -0.8), 1.0, 11.0], [Vector3(5.6, 0, -0.8), 1.0, 11.5],
+		[Vector3(-7.4, 0, 0.4), 0.8, 7.5], [Vector3(7.4, 0, 0.4), 0.8, 8.0],
+		[Vector3(-3.6, 0, -1.8), 0.7, 13.5], [Vector3(3.6, 0, -1.8), 0.7, 14.0],
+	]
+	for sp in spires:
+		Build.spire(temple, sp[0], sp[1], sp[2], Palette.CYAN)
 
 	# Cristal d'Aether et faisceau vers le ciel
 	_crystal = Build.mesh(temple, Build.octahedron(0.9, 1.3), Palette.glow(Color(0.55, 0.95, 1.0), 1.6), Vector3(0, 8.2, -0.4))
@@ -233,6 +273,7 @@ func _build_bridge_and_portal() -> void:
 	Build.island(self, Vector3(0, 0, -34.0), 6.0, 8.0, Palette.ROSE)
 	Build.tree(self, Vector3(-3.5, 0, -36.0), 1.0)
 	Build.tree(self, Vector3(3.8, 0, -32.5), 0.8)
+	_build_citadel(Vector3(0, -4.0, -78.0))
 	_portal = Portal.new()
 	_portal.position = Vector3(0, 0, -35.5)
 	add_child(_portal)
@@ -283,6 +324,22 @@ func _on_portal_entered() -> void:
 
 # ---------------------------------------------------------------- Lointain
 
+## Citadelle de l'Aether au loin, dans l'axe du portail.
+func _build_citadel(center: Vector3) -> void:
+	var root := Build.island(self, center, 16.0, 22.0, Palette.CYAN)
+	var heights := [16.0, 22.0, 28.0, 36.0, 28.0, 22.0, 16.0]
+	for i in range(heights.size()):
+		var x := (float(i) - 3.0) * 3.2
+		Build.spire(root, Vector3(x, 0, -4.0 + absf(x) * 0.35), 1.8, heights[i], Palette.CYAN if i % 2 == 0 else Palette.PEACH)
+	for i in range(8):
+		var a := TAU * float(i) / 8.0
+		Build.spire(root, Vector3(cos(a) * 11.0, 0, sin(a) * 11.0), 1.1, 9.0 + 3.0 * float(i % 3), Palette.CYAN)
+	Build.mesh(root, Build.octahedron(2.2, 3.2), Palette.glow(Color(0.55, 0.95, 1.0), 1.8), Vector3(0, 12.0, 4.0))
+	Build.mesh(root, Build.cyl_mesh(0.5, 0.5, 260.0, 8), Palette.ghost(Color(0.7, 0.97, 1.0), 0.45), Vector3(0, 130.0, -4.0))
+	Build.mesh(root, Build.torus_mesh(17.0, 19.0, 72, 4), Palette.polished(Palette.WHITE, 0.25, 0.15), Vector3(0, 14.0, -8.0), Vector3(90, 0, 45))
+	Build.mesh(root, Build.torus_mesh(16.9, 17.3, 72, 4), Palette.glow(Palette.PEACH, 2.0), Vector3(0, 14.0, -8.0), Vector3(90, 0, 0))
+
+
 func _build_far_world() -> void:
 	var far := [
 		[Vector3(-60, 8, -70), 9.0], [Vector3(55, -4, -90), 12.0], [Vector3(90, 12, 10), 8.0],
@@ -311,15 +368,15 @@ func _build_clouds() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = Build.sphere_mesh(1.0, 10, 5)
-	mm.instance_count = 140
+	mm.instance_count = 220
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2478
 	for i in range(mm.instance_count):
 		var a := rng.randf() * TAU
 		var d := rng.randf_range(14.0, 160.0)
-		var pos := Vector3(cos(a) * d, rng.randf_range(-26.0, -18.0), sin(a) * d)
-		var s := rng.randf_range(5.0, 14.0)
-		var basis := Basis.from_scale(Vector3(s * 1.6, s * 0.45, s))
+		var pos := Vector3(cos(a) * d, rng.randf_range(-24.0, -14.0), sin(a) * d)
+		var s := rng.randf_range(5.0, 16.0)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(s * 1.8, s * 0.4, s * 1.1))
 		mm.set_instance_transform(i, Transform3D(basis, pos))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
