@@ -7,6 +7,7 @@ var placed := false
 var home := Vector3.ZERO
 var _held := false
 var _glow: MeshInstance3D
+var _beacon: MeshInstance3D
 
 
 func _init() -> void:
@@ -27,6 +28,9 @@ func _ready() -> void:
 	for x in [-1, 1]:
 		for z in [-1, 1]:
 			Build.mesh(self, Build.box_mesh(Vector3(0.03, size + 0.01, 0.03)), Palette.glow(Palette.CYAN, 1.4), Vector3(x * size * 0.5, 0, z * size * 0.5))
+	# Colonne de lumière pour repérer le cristal de loin
+	_beacon = Build.mesh(self, Build.cyl_mesh(0.06, 0.06, 7.0, 6), Palette.ghost(Palette.CYAN, 0.35), Vector3(0, 3.8, 0))
+	_beacon.top_level = true
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3.ONE * size
@@ -35,6 +39,9 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	_beacon.visible = not placed and not _held
+	if _beacon.visible:
+		_beacon.global_position = global_position + Vector3(0, 3.8, 0)
 	if not placed and global_position.y < -30.0:
 		# Tombé dans les nuages : il revient à sa place.
 		linear_velocity = Vector3.ZERO

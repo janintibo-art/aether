@@ -145,8 +145,8 @@ func _make_hand(left: bool) -> Node3D:
 	var white := Palette.solid(Palette.WHITE, 0.3, 0.1)
 	var palm := Build.mesh(rig, Build.box_mesh(Vector3(0.08, 0.035, 0.1)), white, Vector3(0, -0.01, 0.06))
 	palm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Build.mesh(rig, Build.cyl_mesh(0.045, 0.05, 0.12, 12), Palette.solid(Palette.DARK, 0.4, 0.4), Vector3(0, -0.01, 0.16), Vector3(90, 0, 0))
-	Build.mesh(rig, Build.torus_mesh(0.045, 0.058, 16, 4), Palette.glow(Palette.CYAN, 1.5), Vector3(0, -0.01, 0.12), Vector3(90, 0, 0))
+	Build.mesh(rig, Build.cyl_mesh(0.032, 0.038, 0.1, 12), Palette.solid(Palette.STONE, 0.4, 0.2), Vector3(0, -0.01, 0.15), Vector3(90, 0, 0))
+	Build.mesh(rig, Build.torus_mesh(0.034, 0.046, 16, 4), Palette.glow(Palette.CYAN, 1.5), Vector3(0, -0.01, 0.12), Vector3(90, 0, 0))
 	if left:
 		# Émetteur d'Aether sur l'avant-bras gauche
 		Build.mesh(rig, Build.octahedron(0.022, 0.03), Palette.glow(Palette.CYAN, 2.0), Vector3(0, 0.025, 0.08))
@@ -378,7 +378,7 @@ func _desktop_input(delta: float) -> void:
 
 	var shielding := Input.is_physical_key_pressed(KEY_E)
 	shield.set_active(shielding)
-	left_rig.position = Vector3(0.0, -0.08, -0.5) if shielding else Vector3(-0.24, -0.22, -0.42)
+	left_rig.position = Vector3(0.08, -0.2, -0.55) if shielding else Vector3(-0.24, -0.22, -0.42)
 	var aim := desktop_camera.global_position - desktop_camera.global_transform.basis.z * 12.0
 	left_rig.look_at(aim, Vector3.UP)
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED

@@ -20,12 +20,12 @@ var _target_velocity := Vector3.ZERO
 
 
 func _ready() -> void:
-	_beam_mat_idle = Palette.ghost(Palette.CYAN, 0.25)
-	_beam_mat_hold = Palette.ghost(Palette.ROSE, 0.6)
+	_beam_mat_idle = Palette.ghost(Palette.CYAN, 0.55)
+	_beam_mat_hold = Palette.glow(Palette.ROSE, 1.8)
 	_beam = MeshInstance3D.new()
 	var c := CylinderMesh.new()
-	c.top_radius = 0.008
-	c.bottom_radius = 0.008
+	c.top_radius = 0.014
+	c.bottom_radius = 0.014
 	c.height = 1.0
 	c.radial_segments = 6
 	c.rings = 1

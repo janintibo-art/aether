@@ -7,6 +7,8 @@ var _label: Label3D
 var _status: Label3D
 var _queue: Array = []
 var _time_left := 0.0
+var _shown_for := 0.0
+var _min_show := 2.5
 var _vignette_mat: ShaderMaterial
 var _vignette: MeshInstance3D
 var _flash := 0.0
@@ -47,9 +49,9 @@ func _ready() -> void:
 
 	_status = Label3D.new()
 	_status.position = Vector3(0, -0.42, -1.3)
-	_status.pixel_size = 0.0009
+	_status.pixel_size = 0.0011
 	_status.font_size = 32
-	_status.outline_size = 8
+	_status.outline_size = 12
 	_status.modulate = Color(1.0, 0.6, 0.75)
 	_status.no_depth_test = true
 	_status.render_priority = 10
@@ -86,6 +88,10 @@ func _process(delta: float) -> void:
 	var real_delta := delta / maxf(Engine.time_scale, 0.01)
 	if _time_left > 0.0:
 		_time_left -= real_delta
+		_shown_for += real_delta
+		# Un message en attente écourte celui affiché, une fois le temps de lecture passé.
+		if not _queue.is_empty() and _shown_for > _min_show and _time_left > 0.6:
+			_time_left = 0.6
 		var fade := clampf(_time_left / 0.6, 0.0, 1.0)
 		_label.modulate.a = fade
 		_label.outline_modulate.a = 0.85 * fade
@@ -95,6 +101,8 @@ func _process(delta: float) -> void:
 		var item: Array = _queue.pop_front()
 		_label.text = item[0]
 		_time_left = item[1]
+		_shown_for = 0.0
+		_min_show = clampf(_label.text.length() / 16.0, 2.0, item[1])
 
 	_flash = maxf(_flash - real_delta * 1.5, 0.0)
 	var current: float = _vignette_mat.get_shader_parameter("comfort")
@@ -105,11 +113,10 @@ func _process(delta: float) -> void:
 
 
 func _on_message(text: String, duration: float) -> void:
-	if _queue.size() > 4:
+	if _queue.size() > 3:
 		_queue.pop_front()
 	_queue.append([text, duration])
-	if _time_left > 1.0 and _queue.size() > 1:
-		_time_left = 1.0
+
 
 
 func _on_hit() -> void:
